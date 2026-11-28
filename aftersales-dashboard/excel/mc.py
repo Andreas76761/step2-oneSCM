@@ -265,3 +265,65 @@ def s8(wb):
     ws.cell(N0 - 2, 20, 'Rendite je Programm (Hilfsspalten)').font = BOLD
     ws['D21'] = 'Beste Rendite im mittleren Fall:'; ws['G21'] = '=INDEX(D15:D19,MATCH(MAX(E15:E19),E15:E19,0))'
     widths(ws, {'A': 42, 'B': 18, 'D': 48, 'E': 16, 'F': 16, 'G': 22}); [ws.column_dimensions.__getitem__(CL(i)).__setattr__('width', 14) for i in range(8, 20)]
+
+# ============================================================ Simulation 5: Netz und Standorte (deterministisch, ohne Zufall)
+def s5(wb):
+    from openpyxl.chart import ScatterChart, Series
+    ws = wb.create_sheet('Sim_Netz'); rc = wb.create_sheet('Rechn_Netz'); rc.sheet_properties.tabColor = 'C0504D'
+    ws['A1'] = 'Simulation 5: Netz und Standorte – Lager dazu, Niederlassungen weniger (Formeln, ohne Zufall)'; ws['A1'].font = TITLE
+    ws['A2'] = ('Jede Niederlassung wird vom nächstgelegenen aktiven Lager versorgt (Luftlinie × Straßenfaktor). Lieferzeit = Bearbeitung + Strecke ÷ Geschwindigkeit; Fracht und Fixkosten je Lager. '
+                'Lager ein- oder ausschalten: Spalte „Aktiv im Szenario“ (1 = aktiv). Die Ausgangslage sind die Lager, die im Datenblatt sim_hubs aktiv sind. Rechenweg im Blatt Rechn_Netz. Gelbe Zellen sind Eingaben.')
+    inputs(ws, 4, [('Niederlassungen schließen (die kleinsten)', 'rp', pv('s5.remove_pct'), '%'), ('Bearbeitung im Lager', 'hh', pv('s5.handling_h'), 'Std.'), ('Geschwindigkeit', 'v', pv('s5.speed_kmh'), 'km/h'), ('Frachtkosten', 'f', pv('s5.freight_eur_km'), '€/km')])
+    ws['A8'] = 'Straßenfaktor (Annahme)'; ws['B8'] = '=' + SA('s5', 'road_factor'); ws['A9'] = 'Sendungen je Händler und Woche (Annahme)'; ws['B9'] = '=' + SA('s5', 'shipments_per_dealer_week'); ws['A10'] = 'Händler je Lkw-Bezugsgröße (Annahme)'; ws['B10'] = '=' + SA('s5', 'shipments_scale_dealers')
+    ws['A11'] = 'Niederlassungen behalten'; ws['B11'] = '=ROUND(COUNTA(branches!$A$2:$A$201)*(1-B4/100),0)'
+    head(ws, 13, ['Lager', 'Breite', 'Länge', 'Fixkosten (k€ p. a.)', 'Aktiv in der Ausgangslage', 'Aktiv im Szenario', 'Niederlassungen', 'Händler', 'Ø Lieferzeit (Std.)'])
+    NH = 8
+    for j in range(NH):
+        r = 14 + j; q = j + 2
+        ws.cell(r, 1, f'=sim_hubs!A{q}'); ws.cell(r, 2, f'=sim_hubs!B{q}'); ws.cell(r, 3, f'=sim_hubs!C{q}'); ws.cell(r, 4, f'=sim_hubs!E{q}'); ws.cell(r, 5, f'=sim_hubs!F{q}'); c = ws.cell(r, 6, f'=sim_hubs!F{q}'); c.fill = INP
+        ws.cell(r, 7, f'=COUNTIFS(Rechn_Netz!$AG$5:$AG$204,{j+1},Rechn_Netz!$G$5:$G$204,1)'); ws.cell(r, 8, f'=SUMIFS(Rechn_Netz!$C$5:$C$204,Rechn_Netz!$AG$5:$AG$204,{j+1},Rechn_Netz!$G$5:$G$204,1)')
+        ws.cell(r, 9, f'=IF(H{r}=0,"–",SUMPRODUCT((Rechn_Netz!$AG$5:$AG$204={j+1})*Rechn_Netz!$G$5:$G$204*Rechn_Netz!$C$5:$C$204*Rechn_Netz!$AI$5:$AI$204)/H{r})').number_format = '0.0'
+    dv = DataValidation(type='list', formula1='"0,1"'); ws.add_data_validation(dv); dv.add('F14:F21')
+    ws['A22'] = 'Prüfung'; ws['B22'] = '=IF(SUM(F14:F21)=0,"Mindestens ein Lager aktivieren","in Ordnung")'
+    # Ergebnisse
+    head(ws, 4, ['Kennzahl', 'Szenario', 'Ausgangslage'], col=5)
+    R = 'Rechn_Netz!'; rg = lambda c: f'{R}${c}$5:${c}$204'; wsum = f'SUMPRODUCT({rg("G")},{rg("C")})'
+    res = [('Ø Bestellung bis Werkstatt (Std.)', f'=SUMPRODUCT({rg("G")},{rg("C")},{rg("AI")})/{wsum}', f'=SUMPRODUCT({rg("G")},{rg("C")},{rg("AJ")})/{wsum}', '0.0'),
+           ('P90 Lieferzeit (Std.)', f'=MIN({rg("AM")})', f'=MIN({rg("AO")})', '0.0'),
+           ('Frachtkosten (k€ p. a.)', f'=SUMPRODUCT({rg("G")},{rg("AP")})', f'=SUMPRODUCT({rg("G")},{rg("AQ")})', '#,##0'),
+           ('Lagerfixkosten (k€ p. a.)', '=SUMPRODUCT(F14:F21,D14:D21)', '=SUMPRODUCT(E14:E21,D14:D21)', '#,##0')]
+    for i, (a, f1, f0, nf) in enumerate(res):
+        r = 5 + i; ws.cell(r, 5, a); c = ws.cell(r, 6, f1); c.number_format = nf; c.font = BOLD; ws.cell(r, 7, f0).number_format = nf
+    ws['E9'] = 'Gesamtkosten (k€ p. a.)'; ws['F9'] = '=F7+F8'; ws['G9'] = '=G7+G8'; ws['F9'].font = BOLD
+    for c in ('F9', 'G9'): ws[c].number_format = '#,##0'
+    ws['E10'] = 'Veränderung der Gesamtkosten (k€)'; ws['F10'] = '=F9-G9'; ws['F10'].number_format = '+#,##0;-#,##0;0'
+    ws['E11'] = 'Niederlassungen / Händler im Szenario'; ws['F11'] = f'=COUNTIF({rg("G")},1)'; ws['G11'] = f'=SUMPRODUCT({rg("G")},{rg("C")})'
+    # Rechenblatt
+    rc['A1'] = 'Rechenblatt zu Sim_Netz (nicht ändern): Entfernung jeder Niederlassung zu jedem Lager, nächstes aktives Lager, Lieferzeit, Fracht.'; rc['A1'].font = BOLD
+    hn = [f'Strecke Lager {j+1}' for j in range(NH)]; pu = [f'Szenario Lager {j+1}' for j in range(NH)]; pb = [f'Basis Lager {j+1}' for j in range(NH)]
+    head(rc, 4, ['Kennung', 'Ort', 'Händler', 'Breite', 'Länge', 'Rang', 'behalten'] + hn + pu + pb + ['Strecke Szenario', 'Lager Nr.', 'Strecke Basis', 'Lieferzeit Szenario', 'Lieferzeit Basis', 'Gewicht P90', 'Anzahl ≤ (Szenario)', 'Kandidat P90 Szenario', 'Anzahl ≤ (Basis)', 'Kandidat P90 Basis', 'Fracht Szenario (k€)', 'Fracht Basis (k€)'])
+    S = 'Sim_Netz!'
+    for n in range(200):
+        r = 5 + n; q = n + 2
+        rc.cell(r, 1, f'=branches!A{q}'); rc.cell(r, 2, f'=branches!B{q}'); rc.cell(r, 3, f'=branches!H{q}'); rc.cell(r, 4, f'=branches!E{q}'); rc.cell(r, 5, f'=branches!F{q}')
+        rc.cell(r, 6, f'=COUNTIF($C$5:$C$204,">"&C{r})+COUNTIF($C$5:C{r},C{r})'); rc.cell(r, 7, f'=IF(F{r}<={S}$B$11,1,0)')
+        for j in range(NH):
+            hr = 14 + j
+            rc.cell(r, 8 + j, f'=SQRT((({S}$C${hr}-E{r})*PI()/180*COS((D{r}+{S}$B${hr})/2*PI()/180))^2+(({S}$B${hr}-D{r})*PI()/180)^2)*6371*{S}$B$8')
+            rc.cell(r, 16 + j, f'=IF({S}$F${hr}=1,{CL(8+j)}{r},1E9)'); rc.cell(r, 24 + j, f'=IF({S}$E${hr}=1,{CL(8+j)}{r},1E9)')
+        rc.cell(r, 32, f'=MIN(P{r}:W{r})'); rc.cell(r, 33, f'=MATCH(AF{r},P{r}:W{r},0)'); rc.cell(r, 34, f'=MIN(X{r}:AE{r})')
+        rc.cell(r, 35, f'={S}$B$5+AF{r}/{S}$B$6'); rc.cell(r, 36, f'={S}$B$5+AH{r}/{S}$B$6')
+        rc.cell(r, 37, f'=ROUND(C{r}/5,0)*G{r}')
+        for col, tcol in (('AL', 'AI'), ('AN', 'AJ')):
+            rc[f'{col}{r}'] = f'=SUMIF(${tcol}$5:${tcol}$204,"<="&{tcol}{r},$AK$5:$AK$204)'
+        k0 = '(INT(0.9*(SUM($AK$5:$AK$204)-1))+1)'
+        rc[f'AM{r}'] = f'=IF(AND(AK{r}>0,AL{r}>={k0}),AI{r},1E9)'; rc[f'AO{r}'] = f'=IF(AND(AK{r}>0,AN{r}>={k0}),AJ{r},1E9)'
+        ship = f'C{r}*{S}$B$9*52/{S}$B$10'
+        rc[f'AP{r}'] = f'=AF{r}*{S}$B$7*{ship}/1000'; rc[f'AQ{r}'] = f'=AH{r}*{S}$B$7*{ship}/1000'
+    rc.freeze_panes = 'C5'
+    # Karte
+    sc = ScatterChart(); sc.title = 'Niederlassungen und Lager (Breite gegen Länge)'; sc.style = 13; sc.height = 9; sc.width = 16; sc.x_axis.title = 'Länge'; sc.y_axis.title = 'Breite'
+    s1 = Series(Reference(rc, min_col=4, min_row=5, max_row=204), Reference(rc, min_col=5, min_row=5, max_row=204), title='Niederlassungen'); s1.marker.symbol = 'circle'; s1.marker.size = 4; s1.graphicalProperties.line.noFill = True
+    s2 = Series(Reference(ws, min_col=2, min_row=14, max_row=21), Reference(ws, min_col=3, min_row=14, max_row=21), title='Lager'); s2.marker.symbol = 'square'; s2.marker.size = 9; s2.graphicalProperties.line.noFill = True
+    sc.series.append(s1); sc.series.append(s2); ws.add_chart(sc, 'K13')
+    widths(ws, {'A': 44, 'B': 14, 'C': 12, 'D': 18, 'E': 40, 'F': 16, 'G': 16, 'H': 12, 'I': 18})
