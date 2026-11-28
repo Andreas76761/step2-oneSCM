@@ -117,6 +117,7 @@ Die Reihenfolge folgt den technischen Abhängigkeiten des Zielworkflows (Abschni
 | **125** ✅ | TypeScript 6.0; Umsetzungsstand in docs/07 nachgetragen | Typprüfung, Build, Lint; Server-Tests grün auf SQLite und PostgreSQL; alle E2E-Tests |
 | **126** ✅ | Container-Image ohne C++-Werkzeuge | Build-Schritt lokal gebaut und Server gestartet; Server-Tests grün (T-457 neu); volles Image mit Rauchtest in der CI |
 | **127** ✅ | Abhängigkeiten innerhalb der Hauptversionen (19 Pakete) | Server-Tests grün auf SQLite und PostgreSQL; alle E2E-Tests |
+| **128** ✅ | Code-Review der Etappen 124–127 (3 Funde behoben) | Server-Tests grün auf SQLite und PostgreSQL; T-266 erweitert; alle E2E-Tests |
 | **66** ✅ | Barrierefreies PDF im Design (Tags, Lesezeichen) mit Prüfbericht (ADR-118) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-378 |
 | **65** ✅ | Lesestil „Handbuch-Kapitel“ für Leseransicht, Druck und Online-Hilfe (ADR-117) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-375 |
 | **64** ✅ | Designvorlagen als PowerPoint (16:9) mit Titelfolie, Karten, Kennzahlen, Tabellen, Fortsetzung (ADR-116) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-373 |

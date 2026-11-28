@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.128.0 – Etappe 128: Code-Review der Etappen 124–127 (28.11.2026)
+
+Drei Funde, alle behoben (zwei davon bestanden schon seit Etappe 37).
+
+### Hinzugefügt
+- **T-266 erweitert:** Der Zeitpunkt „Neuer Stand vom …“ bleibt stehen, wenn die Seite danach neu gezeichnet wird. Die Prüfung scheitert ohne die Korrektur.
+
+### Behoben
+- **„Erneut fragen“ (oneSCM_Metadaten › Fragen & Antworten):** Der Vergleich zeigte als „Neuer Stand vom …“ die Uhrzeit des letzten Neuzeichnens statt der Uhrzeit der neuen Antwort – sie sprang bei jeder Eingabe weiter. Jetzt wird der Zeitpunkt beim Eintreffen der Antwort festgehalten.
+- **Zwei Fragen kurz nacheinander erneut gestellt:** Der Vergleich der ersten verschwand wieder, weil die zweite Antwort einen veralteten Stand überschrieb. Jetzt werden beide behalten.
+- `services/media.ts`: Die Beschreibung von `getMedia` stand seit Etappe 124 über `redactedShaOf`; wieder an der richtigen Stelle.
+
 ## 0.127.0 – Etappe 127: Abhängigkeiten innerhalb der Hauptversionen (28.11.2026)
 
 Ohne Änderung am Code – alle Server- und E2E-Tests unverändert grün.

@@ -53,16 +53,16 @@ export async function currentSha(ctx: Ctx, sha: string): Promise<string> {
   return (v?.sha as string | undefined) ?? sha;
 }
 
-/**
- * Bild ausliefern. `exact` liefert genau diese Fassung statt der neuesten; ist für die Fassung die Unkenntlichmachung
- * eingeschaltet (ADR-095), kommt die verpixelte Kopie – das Original nur mit `unredacted` (Bearbeitungsrecht).
- */
 /** Verpixelte Kopie, die statt dieser Fassung ausgeliefert wird (ADR-095); null = Original ausliefern */
 export async function redactedShaOf(ctx: Ctx, sha: string): Promise<string | null> {
   const r = await ctx.db.get('SELECT redacted_sha FROM media_redactions WHERE project_id = ? AND sha = ? AND enabled = 1', ctx.projectId, sha);
   return (r?.redacted_sha as string | undefined) ?? null;
 }
 
+/**
+ * Bild ausliefern. `exact` liefert genau diese Fassung statt der neuesten; ist für die Fassung die Unkenntlichmachung
+ * eingeschaltet (ADR-095), kommt die verpixelte Kopie – das Original nur mit `unredacted` (Bearbeitungsrecht).
+ */
 export async function getMedia(ctx: Ctx, requested: string, opts: { exact?: boolean; unredacted?: boolean } = {}): Promise<MediaFile> {
   if (!/^[a-f0-9]{64}$/.test(requested)) throw notFound(`Bild ${requested}`);
   let sha = opts.exact ? requested : await currentSha(ctx, requested);

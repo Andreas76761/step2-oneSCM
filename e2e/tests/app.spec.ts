@@ -2316,6 +2316,12 @@ test('[T-266] Frage an alle Quellen: Antwort mit Belegen, als Frage & Antwort ü
   const compare = page.getByRole('region', { name: 'Vergleich mit dem neuen Stand' });
   await expect(compare).toContainText('Antwort unverändert');
   await expect(compare).toContainText('0 neu, 0 entfallen'); // Belege wie beim Speichern (andere E2E-Daten können weitere liefern)
+  // Zeitpunkt der neuen Antwort bleibt stehen, auch wenn die Seite später neu gezeichnet wird (Etappe 128)
+  const stamp = await compare.getByRole('heading', { level: 4 }).textContent();
+  await page.waitForTimeout(1100);
+  await page.getByLabel('Chunk als Quelle suchen').fill('E');
+  await expect(compare.getByRole('heading', { level: 4 })).toHaveText(stamp!);
+  await page.getByLabel('Chunk als Quelle suchen').fill('');
   await expect(page.getByRole('button', { name: '⬇ XLSX' })).toBeVisible();
   expect(await axe()).toEqual([]);
 });

@@ -1827,7 +1827,7 @@
   },
   {
     "id": "T-266",
-    "title": "Frage an alle Quellen in der Oberfläche: Antwort mit Belegen, übernehmen, erneut fragen, Export (Browser, axe)",
+    "title": "Frage an alle Quellen in der Oberfläche: Antwort mit Belegen, übernehmen, erneut fragen, Export (Browser, axe) (Zeitpunkt des neuen Stands bleibt beim Neuzeichnen stehen)",
     "file": "e2e/tests/app.spec.ts",
     "level": "e2e",
     "requirements": [
