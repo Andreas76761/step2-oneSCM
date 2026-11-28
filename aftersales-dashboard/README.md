@@ -10,7 +10,7 @@ Dieser Ordner ist die Quelle der Wahrheit für das veröffentlichte Dashboard. E
 |---|---|
 | `src/` | Die Seite: `index.html` (Markup), `styles.css` (Stile) und 43 Skripte (`app.js` Kern, `calcs.js` und `v3calc.js` berechnete Datensätze, `v3.js` neue Register, `sim.js` Simulationen, `imp*.js`/`exp.js` Import und Export, `bk*.js` Booklet, `chat.js` Chat …). Die Reihenfolge der Skripte steht in `index.html`. |
 | `data/` | Alle 83 Datensätze als JSON (`_manifest.json` listet Titel und Beschreibung). Blattnamen des Excel-Imports = Dateinamen. |
-| `excel/` | Generator des Excel-Templates (`main.py`) mit 16 Registern, 3 Formel-Simulationen und allen Datenblättern. |
+| `excel/` | Generator des Excel-Templates (`main.py`) mit 16 Registern, Treiberbaum, 8 Simulationen (4 als Formeln, 4 Zufallsmodelle mit festen Zufallszahlen) und allen Datenblättern. |
 | `test/` | Browser-Testlauf mit Laufzeit-Ersatz (`dash-mock.js`), Server (`server.js`) und Prüfungen (`run.js`). |
 
 ## Tests

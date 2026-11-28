@@ -13,7 +13,7 @@ subprocess.run(['soffice', '--headless', '--calc', '--convert-to', 'xlsx', '--ou
 wb = openpyxl.load_workbook(os.path.join(tmp, 'rc', 'template.xlsx'), data_only=True)
 errs = [(w.title, c.coordinate) for w in wb for row in w.iter_rows() for c in row if isinstance(c.value, str) and (c.value.startswith('#') or c.value.startswith('Err:'))]
 chk('keine Formelfehler', not errs, errs[:3])
-chk('16 Register, Treiberbaum, 5 Simulationsblätter', sum(n.startswith('R_') and n != 'R_DT' for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 5 and 'R_DT' in wb.sheetnames, wb.sheetnames[:8])
+chk('16 Register, Treiberbaum, 9 Simulationsblätter', sum(n.startswith('R_') and n != 'R_DT' for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 9 and 'R_DT' in wb.sheetnames, wb.sheetnames[:8])
 mo = [r for r in load('mo_monthly') if r['region'] == 'Alle' and r['dim'] == 'Alle' and r['member'] == 'Alle' and r['month'] == '2026-09'][0]
 r = wb['R_MO']; chk('R_MO Umsatz Sept. 2026 = Rohdaten', abs(r['C13'].value - mo['revenue_k']) < 1e-6, (r['C13'].value, mo['revenue_k']))
 er = [x for x in load('er_monthly') if x['region'] == 'Alle']; ref = sum(x['ebit_k'] for x in er)
@@ -32,6 +32,16 @@ chk('Sim_Elektro: Teileumsatz 2035 gegen 2026 = Dashboard', abs(e['I5'].value - 
 chk('Sim_Elektro: Spitzenjahr, Verbrenner 2040, Haltekosten = Dashboard', e['I6'].value == base[1][1] and abs(e['I8'].value - base[3][1]) < 1e-3 and abs(e['I9'].value - base[4][1]) < 1e-6, [e['I6'].value, e['I8'].value, e['I9'].value])
 d = wb['R_DT']; diff = by_label(d, 'Prüfung: Differenz'); chk('R_DT: Beiträge der Endknoten summieren sich zur Umsatzänderung', diff is not None and abs(d.cell(next(r for r in range(1, 60) if str(d.cell(r, 1).value).startswith('Prüfung')), 5).value) < 1e-6, diff)
 z = wb['Sim_Zufall']; chk('Sim_Zufall: Mittelwert der 500 Läufe liegt nahe am Planwert (±3 %)', abs(z['E8'].value / z['E9'].value - 1) < 0.03 and z['E5'].value < z['E6'].value < z['E7'].value, [z.cell(5 + i, 5).value for i in range(5)])
+B = _j.load(open(os.path.join(HERE, '..', 'test', 'baseline.json'), encoding='utf-8'))
+near = lambda v, ref, tol: isinstance(v, (int, float)) and abs(v / ref - 1) <= tol
+w4 = wb['Sim_Bestand']; v4 = [w4.cell(5 + i, 9).value for i in range(5)]
+chk('Sim_Bestand: Servicegrad nahe Ziel, Kapital nahe Dashboard (±25 %), Zuteilung spart gegenüber gleichem Faktor', 96.5 <= v4[0] <= 99.5 and near(v4[1], B['s4'][1][1], 0.25) and v4[4] > 0, v4)
+w6 = wb['Sim_Garantie']; v6 = [w6.cell(5 + i, 7).value for i in range(5)]
+chk('Sim_Garantie: Erwartung und P50 nahe Dashboard (±15 %), P90 ±20 %, P99 ±30 %, Reihenfolge P50 < P90 < P99', near(v6[0], B['s6'][0][1], 0.15) and near(v6[1], B['s6'][1][1], 0.15) and near(v6[2], B['s6'][2][1], 0.2) and near(v6[3], B['s6'][3][1], 0.3) and v6[1] < v6[2] < v6[3], v6)
+w7 = wb['Sim_Werkstatt']; v7 = [w7.cell(32, c).value for c in range(2, 8)]; sc7 = [w7.cell(32 + s, 2).value for s in range(4)]
+chk('Sim_Werkstatt: Auslastung nahe Dashboard (±6 Pkt.), Aufträge je Tag ±10 %, Wartezeit plausibel, mehr Kapazität senkt die Wartezeit', abs(v7[2] - B['s7'][2][1]) < 6 and near(v7[4], B['s7'][4][1], 0.1) and 0.2 < v7[0] < 3.5 and min(sc7[1:]) <= sc7[0] and w7['B17'].value == 'in Ordnung', (v7, sc7))
+w8 = wb['Sim_Programme']; v8 = [w8.cell(5 + i, 7).value for i in range(5)]
+chk('Sim_Programme: mittlerer Fall (±15 %), Gewinnwahrscheinlichkeit (±4 Pkt.) und Amortisation (±1 Monat) nahe Dashboard', near(v8[0], B['s8'][0][1], 0.15) and abs(v8[3] - B['s8'][3][1]) < 4 and abs(v8[4] - B['s8'][4][1]) <= 1 and v8[1] < v8[0] < v8[2], v8)
 chk('Blatt Szenarien (Vorlage) vorhanden', 'Szenarien' in wb.sheetnames)
 abs_ = [x['absorption_pct'] for x in load('er_monthly')]; chk('Absorptionsquote ohne Deckelung', max(abs_) >= 100, max(abs_))
 shutil.rmtree(tmp, ignore_errors=True)
