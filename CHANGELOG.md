@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.126.0 – Etappe 126: Container-Image ohne C++-Werkzeuge (28.11.2026)
+
+Ohne Änderung an der App.
+
+### Hinzugefügt
+- **T-457:** Das Dockerfile installiert mit `npm ci --ignore-scripts` und ohne `python3`/`make`/`g++`. Der Test scheitert mit dem alten Dockerfile.
+
+### Geändert
+- **Dockerfile, Build-Schritt:** `python3`, `make` und `g++` entfallen (seit better-sqlite3 13 nicht mehr nötig, Etappe 119); `npm ci` läuft wie im Installationspaket (Etappe 124) mit `--ignore-scripts`. Der Build-Schritt wird damit kleiner und schneller (kein `apt-get` mehr). Lokal geprüft: Build-Schritt ohne Compiler gebaut (610 Pakete, Web-App gebaut), Server daraus gestartet – Health „ok“ mit SQLite, Hilfe-Widget ausgeliefert, better-sqlite3 lädt aus `prebuilds/`. Das vollständige Image mit Rauchtest prüft die CI.
+
 ## 0.125.0 – Etappe 125: TypeScript 6.0, Doku nachgetragen (26.11.2026)
 
 Ohne Änderung an der ausgelieferten App.

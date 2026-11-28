@@ -3618,5 +3618,14 @@
     "requirements": [
       "NFR-03"
     ]
+  },
+  {
+    "id": "T-457",
+    "title": "Dockerfile: npm ci ohne Installationsskripte, keine C++-Werkzeuge im Build-Schritt",
+    "file": "apps/server/test/stage126.test.ts",
+    "level": "unit",
+    "requirements": [
+      "NFR-18"
+    ]
   }
 ]
