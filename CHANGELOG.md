@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.127.0 – Etappe 127: Abhängigkeiten innerhalb der Hauptversionen (28.11.2026)
+
+Ohne Änderung am Code – alle Server- und E2E-Tests unverändert grün.
+
+### Hinzugefügt
+- **Aktualisiert innerhalb der Hauptversionen (19 Pakete):** Server: @aws-sdk/client-s3 3.1179, @fastify/rate-limit 11.3, @fastify/static 10.1.12, @napi-rs/canvas 1.2, docx 9.16, jose 6.2.18, marked 18.3, nodemailer 10.6, pdfmake 0.3.15, turndown 7.2.5; Entwicklung: eslint 10.16, typescript-eslint 8.74, vitest 5.1.2, @types/node 22.20, @types/pdfmake 0.3.5; Web-App: react-router-dom 7.18.7, vite 8.4, @types/react 19.3.3; E2E: @axe-core/playwright 4.14.1.
+
+### Geändert
+- pdfmake 0.3.15 bringt neue Hauptversionen seiner PDF-Bausteine mit (u. a. fontkit 3, linebreak 2, png-js 3); PDF-Export und -Barrierefreiheitsprüfung sind durch die vorhandenen Tests abgedeckt und unverändert grün.
+- Bewusst nicht aktualisiert (Hauptversionen): @fastify/static 11, @types/node 26 (passt nicht zur Mindestversion Node 22), TypeScript 7, uuid 14.
+
 ## 0.126.0 – Etappe 126: Container-Image ohne C++-Werkzeuge (28.11.2026)
 
 Ohne Änderung an der App.

@@ -1,4 +1,4 @@
-# 10. Offene Funktionen: Abgleich mit den oneSCM-Artefakten (Stand v0.126, 28.11.2026)
+# 10. Offene Funktionen: Abgleich mit den oneSCM-Artefakten (Stand v0.127, 28.11.2026)
 
 Abgeglichen wurden die zwölf oneSCM-Artefakte aus [docs/07](07-bestehende-artefakte.md). Vier davon wurden seit der ersten Auswertung geändert: Screenarchiv (23.10.), Ticket-Cockpit (v3.0, 19.10.), Releaseletter-Prüfer und Screenshot-Studio (18.10.). Grundlage ist der Stand der App v0.43.0 und des Arbeitsordners (`tools/handbuch-ordner`). Die Artefakte wurden nur gelesen.
 
@@ -167,7 +167,8 @@ Alle Vorschläge gelten mit der Vorgabe „Daten bleiben lokal“. KI nur über 
 78. **Etappe 124 – Code-Review der Etappen 113–123 (✅ umgesetzt):** drei Funde behoben (Installation ohne C++-Werkzeuge, Datumsanzeige, Importzyklus); T-456.
 79. **Etappe 125 – TypeScript 6.0, Doku nachgetragen (✅ umgesetzt):** Umsetzungsstand F-01 … F-31 in docs/07.
 80. **Etappe 126 – Container-Image ohne C++-Werkzeuge (✅ umgesetzt):** Dockerfile ohne python3/make/g++, `npm ci --ignore-scripts`; T-457.
-81. **Weiter offen:** U-07 (weitere Märkte und Sprachen – am 25.10.2026 vorerst zurückgestellt).
+81. **Etappe 127 – Abhängigkeiten innerhalb der Hauptversionen (✅ umgesetzt):** 19 Pakete, ohne Code-Änderung.
+82. **Weiter offen:** U-07 (weitere Märkte und Sprachen – am 25.10.2026 vorerst zurückgestellt).
 
 ## 10.7 Offene Entscheidungen
 
