@@ -1505,5 +1505,33 @@
       "NFR-68",
       "NFR-69"
     ]
+  },
+  {
+    "id": "T-211",
+    "title": "Kapitel als Stapel übersetzen: fehlende und veraltete Kapitel einer Sprache anlegen und per KI vorübersetzen, Fortschritt, Hinweis",
+    "file": "apps/server/test/stage28.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-70"
+    ]
+  },
+  {
+    "id": "T-212",
+    "title": "FAQ-Sammelfreigabe: Entwürfe einer Sprache prüfen und ausgewählte freigeben – ohne Prüfbefund, Vier-Augen-Prinzip",
+    "file": "apps/server/test/stage28.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-71"
+    ]
+  },
+  {
+    "id": "T-238",
+    "title": "Kapitel als Stapel übersetzen (Fortschritt, Ergebnis) und FAQ-Sammelfreigabe mit Vier-Augen-Prinzip (Browser, axe)",
+    "file": "e2e/tests/app.spec.ts",
+    "level": "e2e",
+    "requirements": [
+      "NFR-70",
+      "NFR-71"
+    ]
   }
 ]

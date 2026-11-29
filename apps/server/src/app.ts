@@ -46,6 +46,7 @@ import { failAnalysisJob, runAnalysis } from './services/analysis.js';
 import { failImportJob, runImportJob } from './services/imports.js';
 import { failBatch, runBatch } from './services/rewriteBatch.js';
 import { failFaqBatch, runFaqBatch } from './services/faqTranslations.js';
+import { failChapterBatch, runChapterBatch } from './services/chapterTranslationBatches.js';
 import { assertParamsInProject, resolveProject, withProject } from './services/projects.js';
 import { seedTerminology } from './services/terminology.js';
 import { createObjectStore } from './storage.js';
@@ -128,6 +129,12 @@ export async function buildApp(overrides: Partial<AppConfig> = {}, options: Buil
     if (await archived(c)) return failFaqBatch(c, p.batchId, ARCHIVED);
     await runFaqBatch(c, p.batchId);
   }, async (p, err) => failFaqBatch(await faqBatchCtx(p), p.batchId, err));
+  const chapterBatchCtx = (p: any) => jobCtx('SELECT project_id FROM chapter_translation_batches WHERE id = ?', p.batchId);
+  jobs.register('chapter-translate-batch', async (p) => {
+    const c = await chapterBatchCtx(p);
+    if (await archived(c)) return failChapterBatch(c, p.batchId, ARCHIVED);
+    await runChapterBatch(c, p.batchId);
+  }, async (p, err) => failChapterBatch(await chapterBatchCtx(p), p.batchId, err));
   const connectionCtx = (p: any) => jobCtx('SELECT project_id FROM source_connections WHERE id = ?', p.connectionId);
   jobs.register('source-sync', async (p) => {
     const c = await connectionCtx(p);

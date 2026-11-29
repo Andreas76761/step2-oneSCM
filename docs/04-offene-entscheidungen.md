@@ -55,6 +55,7 @@
 | 26.09.2026 | Auftraggeber (Andreas) | Umfang Etappe 25 | Leseransicht mehrsprachig, Übersetzung anfordern, Notizen direkt im Kapitel (ADR-074 … ADR-076); Wochenübersicht per E-Mail weiter zurückgestellt |
 | 27.09.2026 | Auftraggeber (Andreas) | Umfang Etappe 26 | Häufige Fragen übersetzen, weitere Sprachen vollständig (ADR-077, ADR-078); Übersetzungswunsch mit Begründung und Wochenübersicht per E-Mail zurückgestellt |
 | 06.11.2026 | Auftraggeber (Andreas) | Umfang Etappe 27 | FAQ-Stapelübersetzung, Übersetzungswunsch mit Begründung, Sprachnamen grammatisch, Wochenübersicht mit Übersetzungen (ADR-079 … ADR-082) |
+| 29.11.2026 | Auftraggeber (Andreas) | Umfang Etappe 28 | FAQ-Sammelfreigabe, Kapitel als Stapel übersetzen (ADR-083, ADR-084); Wunsch mit Dringlichkeit und Playwright-Aktualisierung zurückgestellt |
 | 26.09.2026 | Auftraggeber (Andreas) | Umfang Etappe 22 | Druck je Variante/Rolle, Suche & Glossar im Lesen, Vorlagen duplizieren & teilen (ADR-065 … ADR-067); Wochenübersicht per E-Mail zurückgestellt |
 | 26.09.2026 | Auftraggeber (Andreas) | Umfang Etappe 21 | Vorlagen bearbeiten, Druck mit Deckblatt, wöchentliche Übersicht (ADR-062 … ADR-064) |
 | 26.09.2026 | Auftraggeber (Andreas) | Umfang Etappe 20 | Rückmeldungen auswerten, eigene Kapitelvorlagen, Druck-/PDF-Ansicht, Rückmeldungen in der Online-Hilfe (ADR-058 … ADR-061) |

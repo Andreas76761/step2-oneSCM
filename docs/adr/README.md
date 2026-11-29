@@ -84,3 +84,5 @@
 | [ADR-080](ADR-080-wunsch-mit-begruendung.md) | Übersetzungswunsch mit Begründung | akzeptiert, umgesetzt |
 | [ADR-081](ADR-081-wochenuebersicht-uebersetzungen.md) | Wochenübersicht mit Übersetzungen | akzeptiert, umgesetzt |
 | [ADR-082](ADR-082-sprachnamen-grammatisch.md) | Sprachnamen grammatisch | akzeptiert, umgesetzt |
+| [ADR-083](ADR-083-kapitel-stapeluebersetzung.md) | Kapitel als Stapel übersetzen | akzeptiert, umgesetzt |
+| [ADR-084](ADR-084-faq-sammelfreigabe.md) | Sammelfreigabe übersetzter häufiger Fragen | akzeptiert, umgesetzt |

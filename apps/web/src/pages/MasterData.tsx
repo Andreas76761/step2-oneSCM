@@ -288,6 +288,8 @@ export function FaqPage() {
   const { ref } = useApp();
   const list = useLoad<any[]>('/faq');
   const canEdit = useCanEdit();
+  const me = useLoad<any>('/me');
+  const canApprove = !!me.data?.permissions?.some((p: string) => p === 'approve' || p === 'admin');
   const sugg = useLoad<any[]>(canEdit ? '/faq/suggestions' : null, [canEdit]);
   const trans = useLoad<{ languages: string[]; entries: Record<string, Record<string, string>> }>('/faq/translations');
   const run = useRun(() => (list.reload(), sugg.reload(), trans.reload()));
@@ -304,6 +306,7 @@ export function FaqPage() {
     <Page title="FAQ" subtitle="Häufige Fragen je Rolle und Sparte – mit Vorschlägen aus dem Handbuch-Assistenten" actions={canEdit && <button className="btn primary" onClick={() => setForm(emptyFaq())}>Frage hinzufügen</button>}>
       {canEdit && <MasterDataImport kind="faq" onDone={() => (list.reload(), sugg.reload())} />}
       {canEdit && (trans.data?.languages.length ?? 0) > 0 && <FaqBatchCard languages={trans.data!.languages} entries={trans.data!.entries} onChanged={() => (trans.reload(), setRev((r) => r + 1))} />}
+      {canApprove && (trans.data?.languages.length ?? 0) > 0 && <FaqApproveCard languages={trans.data!.languages} rev={rev} onChanged={() => (trans.reload(), setRev((r) => r + 1))} />}
       {form && (
         <Card title={form.id ? 'FAQ-Eintrag bearbeiten' : 'Neuer FAQ-Eintrag'}>
           <label className="block">Frage <input value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} /></label>
@@ -536,6 +539,84 @@ function FaqBatchCard({ languages, entries, onChanged }: { languages: string[]; 
               {last.error && <span className="sev-text"> {last.error}</span>}
             </span>
           )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const BLOCKED_LABEL: Record<string, string> = { issues: 'erst die Prüfbefunde beheben', own_edit: 'zuletzt von Ihnen bearbeitet – Freigabe durch eine andere Person (Vier-Augen-Prinzip)' };
+
+/**
+ * Sammelfreigabe (ADR-084): Entwürfe einer Sprache nebeneinander prüfen – deutsche Quelle und Übersetzung – und die ausgewählten
+ * in einem Schritt freigeben. Es gelten dieselben Regeln wie bei der Einzelfreigabe.
+ */
+function FaqApproveCard({ languages, rev, onChanged }: { languages: string[]; rev: number; onChanged: () => void }) {
+  const { notify } = useApp();
+  const [params] = useSearchParams();
+  const [lang, setLang] = useState(() => (languages.includes(params.get('sprache') ?? '') ? params.get('sprache')! : languages[0]));
+  const list = useLoad<any[]>(`/faq/translations/approvable?language=${lang}`, [lang, rev]);
+  const ready = (list.data ?? []).filter((t) => !t.blocked);
+  const [picked, setPicked] = useState<string[]>([]);
+  // neu geladen: alle freigebbaren vorausgewählt
+  useEffect(() => setPicked(ready.map((t) => t.faqId)), [list.data]);
+  const [busy, setBusy] = useState(false);
+  const name = LANG_DE[lang] ?? lang.toUpperCase();
+  const approve = async () => {
+    setBusy(true);
+    try {
+      const r = await post<any>('/faq/translations/approve', { language: lang, faqIds: picked });
+      notify(`${r.approved.length} Übersetzung${r.approved.length === 1 ? '' : 'en'} (${name}) freigegeben.${r.skipped.length ? ` ${r.skipped.length} nicht freigegeben: ${r.skipped[0].detail}` : ''}`, r.skipped.length ? 'error' : undefined);
+      list.reload();
+      onChanged();
+    } catch (e) {
+      notify(errorText(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!list.data?.length && list.data) return (
+    <Card title="Übersetzungen freigeben">
+      <div className="filters">
+        <label className="inline">Sprache
+          <select value={lang} onChange={(e) => setLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
+        </label>
+        <span className="small">✓ Keine Entwürfe in {name} warten auf Freigabe.</span>
+      </div>
+    </Card>
+  );
+  return (
+    <Card title="Übersetzungen freigeben">
+      <div className="filters">
+        <label className="inline">Sprache
+          <select value={lang} onChange={(e) => setLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
+        </label>
+        <span className="small">{list.data?.length ?? 0} Entwürfe · {ready.length} von Ihnen freigebbar</span>
+      </div>
+      <ErrorBox error={list.error} />
+      <ul className="plain approve-list">
+        {list.data?.map((t) => (
+          <li key={t.faqId}>
+            <label className="approve-item">
+              <input type="checkbox" disabled={!!t.blocked} checked={picked.includes(t.faqId)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, t.faqId] : picked.filter((x) => x !== t.faqId))}
+                aria-describedby={t.blocked ? `blk-${t.faqId}` : undefined} />
+              <span>
+                <span className="small muted">{t.sourceQuestion}</span><br />
+                <strong lang={lang}>{t.question}</strong> {t.mode === 'machine' && <span className="tag small">KI-Vorschlag</span>}
+              </span>
+            </label>
+            <details className="small"><summary>Antworten vergleichen</summary>
+              <div className="tr-row"><div className="tr-source" lang="de"><Md text={t.sourceAnswer} /></div><div className="tr-target" lang={lang}><Md text={t.answer} /></div></div>
+            </details>
+            {t.blocked && <span id={`blk-${t.faqId}`} className="small muted">{BLOCKED_LABEL[t.blocked]}{t.blocked === 'issues' && `: ${t.issues.map((i: string) => ISSUE_LABEL[i] ?? i).join(', ')}`}</span>}
+          </li>
+        ))}
+      </ul>
+      {ready.length > 0 && (
+        <div className="row-actions">
+          <button className="btn small" onClick={() => setPicked(picked.length === ready.length ? [] : ready.map((t) => t.faqId))}>{picked.length === ready.length ? 'Auswahl aufheben' : 'Alle auswählen'}</button>
+          <button className="btn primary" disabled={busy || !picked.length} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
         </div>
       )}
     </Card>

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: oneSCM Handbook Studio API
-  version: 0.27.0
+  version: 0.28.0
   description: |
     Revisionssichere Erstellung rollen- und spartenspezifischer Benutzerhandbücher aus Markdown-Quellen.
     Jede Operation referenziert über `x-requirements` die zugehörigen User Stories (US-020).
@@ -3361,6 +3361,72 @@ paths:
         '200': { description: '{ chapterId, language, requested: true, count, state: missing | outdated | in_progress, reason }' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /translation-batches:
+    get:
+      operationId: listChapterTranslationBatches
+      summary: 'Letzte Kapitel-Stapelübersetzungen (höchstens 10), optional je Sprache (ADR-083)'
+      tags: [Kapitel]
+      x-requirements: [NFR-70]
+      x-extension: true
+      parameters:
+        - { name: language, in: query, schema: { type: string } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '[{ id, language, languageName, status: queued | processing | completed | cancelled | failed, total, done, translated, flagged, skipped, failed, translationIds, error, cancelRequested, createdBy, createdAt, finishedAt }]' }
+    post:
+      operationId: startChapterTranslationBatch
+      summary: 'Alle freigegebenen Kapitel ohne Übersetzung der aktuellen Fassung in einer Sprache anlegen und per KI vorübersetzen (Hintergrundauftrag, Berechtigung edit, ADR-083)'
+      tags: [Kapitel]
+      x-requirements: [NFR-70]
+      x-extension: true
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [language], properties: { language: { type: string, description: 'Projektsprache' } } } } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '202': { description: 'Auftrag angelegt: { id, language, languageName, status, total, done, … }' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /translation-batches/preview:
+    get:
+      operationId: previewChapterTranslationBatch
+      summary: 'Welche Kapitel ein Auftrag übersetzen würde – fehlend oder mit veralteter Übersetzung (ADR-083)'
+      tags: [Kapitel]
+      x-requirements: [NFR-70]
+      x-extension: true
+      parameters:
+        - { name: language, in: query, required: true, schema: { type: string } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ language, pending, missing, outdated, chapters: [{ chapterId, title, outdated }] }' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /translation-batches/{batchId}:
+    get:
+      operationId: getChapterTranslationBatch
+      summary: 'Stand einer Kapitel-Stapelübersetzung (ADR-083)'
+      tags: [Kapitel]
+      x-requirements: [NFR-70]
+      x-extension: true
+      parameters: [{ name: batchId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ id, language, languageName, status, total, done, translated, flagged, skipped, failed, translationIds, error, cancelRequested, createdBy, createdAt, finishedAt }' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /translation-batches/{batchId}/cancel:
+    post:
+      operationId: cancelChapterTranslationBatch
+      summary: 'Laufende Kapitel-Stapelübersetzung abbrechen; bereits angelegte Entwürfe bleiben (Berechtigung edit, ADR-083)'
+      tags: [Kapitel]
+      x-requirements: [NFR-70]
+      x-extension: true
+      parameters: [{ name: batchId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: 'Auftrag mit cancelRequested: true' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /translation-requests:
     get:
       operationId: listTranslationRequests
@@ -3618,6 +3684,35 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '200': { description: '{ languages, entries: { [faqId]: { [language]: missing | draft | approved | outdated } } }' }
+  /faq/translations/approvable:
+    get:
+      operationId: approvableFaqTranslations
+      summary: 'Aktuelle FAQ-Entwürfe einer Sprache zur Sammelfreigabe mit Grund, falls die angemeldete Person nicht freigeben darf (Berechtigung approve, ADR-084)'
+      tags: [Stammdaten]
+      x-requirements: [NFR-71]
+      x-extension: true
+      parameters:
+        - { name: language, in: query, required: true, schema: { type: string } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '[{ faqId, sourceQuestion, sourceAnswer, question, answer, mode, issues, updatedBy, updatedAt, blocked: null | issues | own_edit }]' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /faq/translations/approve:
+    post:
+      operationId: approveFaqTranslations
+      summary: 'Mehrere FAQ-Übersetzungen einer Sprache freigeben – jede mit den Regeln der Einzelfreigabe; nicht freigebbare mit Begründung (Berechtigung approve, ADR-084)'
+      tags: [Stammdaten]
+      x-requirements: [NFR-71]
+      x-extension: true
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [language, faqIds], properties: { language: { type: string }, faqIds: { type: array, minItems: 1, maxItems: 200, items: { type: string } } } } } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ language, approved: [faqId], skipped: [{ faqId, detail }] }' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /faq/translation-batches:
     get:
       operationId: listFaqTranslationBatches

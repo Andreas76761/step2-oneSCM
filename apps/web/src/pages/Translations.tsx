@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { download, patch, post } from '../api';
 import { Card, Empty, ErrorBox, Md, Page, Status, errorText, useApp, useLoad } from '../components/ui';
 
@@ -70,6 +70,7 @@ export function TranslationsPage() {
           </table>
         </Card>
       )}
+      {canEdit && projectLangs.length > 0 && <ChapterBatchCard languages={projectLangs} name={name} llm={llm.data} onChanged={() => (chapters.reload(), list.reload(), requests.reload())} />}
       <Card title="Kapitel">
         {!approved.length ? <Empty>Noch kein Kapitel freigegeben – übersetzt werden nur freigegebene Versionen.</Empty> : (
           <div className="filters">
@@ -102,6 +103,90 @@ export function TranslationsPage() {
       </Card>
       {openId && <TranslationEditor id={openId} canEdit={canEdit} canApprove={perms.includes('approve') || perms.includes('admin')} llm={llm.data} issueLabels={langs.data?.issueLabels ?? {}} onChanged={() => list.reload()} />}
     </Page>
+  );
+}
+
+/**
+ * Kapitel als Stapel übersetzen (ADR-083): alle freigegebenen Kapitel ohne Übersetzung der aktuellen Fassung einer Sprache
+ * in einem Schritt anlegen und per KI vorübersetzen – mit Fortschritt und Abbruch; danach je Kapitel prüfen und freigeben.
+ */
+function ChapterBatchCard({ languages, name, llm, onChanged }: { languages: string[]; name: (code: string) => string; llm: any; onChanged: () => void }) {
+  const { notify } = useApp();
+  const [params] = useSearchParams();
+  const [lang, setLang] = useState(() => (languages.includes(params.get('sprache') ?? '') ? params.get('sprache')! : languages[0]));
+  const preview = useLoad<any>(`/translation-batches/preview?language=${lang}`, [lang]);
+  const batches = useLoad<any[]>(`/translation-batches?language=${lang}`, [lang]);
+  const last = batches.data?.[0];
+  const running = !!last && ['queued', 'processing'].includes(last.status);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => batches.reload(), 1500);
+    return () => clearInterval(timer);
+  }, [running, last?.id]);
+  useEffect(() => {
+    if (last && !running) (preview.reload(), onChanged());
+  }, [last?.status, last?.done]);
+  const p = preview.data;
+  const start = async () => {
+    if (llm?.external && !confirm(`Die deutschen Absätze von ${p.pending} Kapiteln werden zur Übersetzung an ${llm.provider} (${llm.model}) übertragen. Absätze mit personenbezogenen Daten bleiben ausgenommen. Fortfahren?`)) return;
+    try {
+      const b = await post<any>('/translation-batches', { language: lang });
+      notify(`KI-Übersetzung von ${b.total} Kapitel${b.total === 1 ? '' : 'n'} (${name(lang)}) gestartet.`);
+      batches.reload();
+    } catch (e) {
+      notify(errorText(e), 'error');
+    }
+  };
+  const cancel = async () => {
+    try {
+      await post(`/translation-batches/${last.id}/cancel`, {});
+      batches.reload();
+    } catch (e) {
+      notify(errorText(e), 'error');
+    }
+  };
+  return (
+    <Card title="Kapitel als Stapel übersetzen" className="rewrite-batch">
+      <div className="filters">
+        <label className="inline">Sprache
+          <select value={lang} onChange={(e) => setLang(e.target.value)} disabled={running}>
+            {languages.map((l) => <option key={l} value={l}>{name(l)}</option>)}
+          </select>
+        </label>
+        {p && <span className="small" aria-live="polite">{p.missing} Kapitel ohne Übersetzung · {p.outdated} mit veralteter Übersetzung</span>}
+      </div>
+      {!llm?.enabled ? <p className="small muted">Der KI-Dienst ist nicht eingerichtet – Kapitel werden einzeln über „+ Sprache“ angelegt und von Hand übersetzt.</p> : (
+        <div className="row-actions">
+          {running || (p?.pending ?? 0) > 0
+            ? <button className="btn primary" disabled={running || !p} onClick={() => void start()}>{running ? 'KI übersetzt …' : `✨ ${p.pending} Kapitel mit KI vorübersetzen`}</button>
+            : p && <span className="small">✓ Alle freigegebenen Kapitel haben in {name(lang)} eine Übersetzung der aktuellen Fassung (Entwurf oder freigegeben).</span>}
+        </div>
+      )}
+      {p && p.pending > 0 && !running && (
+        <details className="small batch-chapters">
+          <summary>Welche Kapitel?</summary>
+          <ul>{p.chapters.map((c: any) => <li key={c.chapterId}>{c.title}{c.outdated && <span className="muted"> (veraltete Übersetzung wird ersetzt)</span>}</li>)}</ul>
+        </details>
+      )}
+      {last && (
+        <div className="batch-status" role="status" aria-label={`Stand der Kapitel-Übersetzung ${name(lang)}`}>
+          {running ? (
+            <>
+              <progress max={last.total} value={last.done} aria-label="Fortschritt" />
+              <span className="small">{last.done} von {last.total} Kapiteln{last.flagged > 0 && ` · ${last.flagged} mit Prüfbefund`}</span>
+              <button className="btn small" disabled={last.cancelRequested} onClick={() => void cancel()}>{last.cancelRequested ? 'Wird abgebrochen …' : 'Abbrechen'}</button>
+            </>
+          ) : (
+            <span className="small">
+              Letzter Auftrag ({new Date(last.finishedAt ?? last.createdAt).toLocaleString('de-DE')}): {last.status === 'completed' ? 'abgeschlossen' : last.status === 'cancelled' ? 'abgebrochen' : 'fehlgeschlagen'} –{' '}
+              {last.translated} vollständig übersetzt{last.flagged > 0 && `, ${last.flagged} mit Prüfbefund oder offenen Absätzen`}{last.failed > 0 && `, ${last.failed} fehlgeschlagen`}{last.skipped > 0 && `, ${last.skipped} übersprungen`}.
+              {(last.translated + last.flagged) > 0 && ' Die Entwürfe stehen unten je Kapitel zur Prüfung und Freigabe.'}
+              {last.error && <span className="sev-text"> {last.error}</span>}
+            </span>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
 
