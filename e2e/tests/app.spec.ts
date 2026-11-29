@@ -1462,7 +1462,7 @@ test('[T-232] Leseransicht: Suche mit Hervorhebung, Glossar-Erklärungen; Druck 
   const glossary = page.getByRole('region', { name: 'Glossar' });
   await expect(glossary).toContainText('Beleg, der eine Warensendung begleitet.');
   await expect(glossary).toContainText('Dealer-Management-System');
-  // Kopf-/Fußzeile schreibt ein Effekt nach dem Rendern – daher warten statt einmal lesen
+  // Kopf-/Fußzeile als Stilblock der Druckseite (zum selben Stand wie das Deckblatt gerendert)
   const header = () => page.locator('style[data-print-header]').textContent();
   await expect.poll(header).toContain('für Dealer');
   await expect.poll(header).toContain('Nur intern');

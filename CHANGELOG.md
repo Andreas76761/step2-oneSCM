@@ -9,6 +9,7 @@
 
 ### Behoben
 - Kapitel-Stapel setzt nach einem Abbruch des Workers die eigene, halb übersetzte Übersetzung fort; Sammelfreigabe erst nach dem Laden der gewählten Sprache und in Teilen zu je 200 Einträgen (PR #30).
+- Druck: Kopf-/Fußzeile wird mit der Seite gerendert statt per Effekt in den Dokumentkopf geschrieben – sie hing sonst gelegentlich einen Stand hinter dem Deckblatt (z. B. ohne gewählte Rolle).
 
 ## 0.27.0 – Etappe 27 (06.11.2026)
 
