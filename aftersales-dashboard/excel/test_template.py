@@ -13,7 +13,7 @@ subprocess.run(['soffice', '--headless', '--calc', '--convert-to', 'xlsx', '--ou
 wb = openpyxl.load_workbook(os.path.join(tmp, 'rc', 'template.xlsx'), data_only=True)
 errs = [(w.title, c.coordinate) for w in wb for row in w.iter_rows() for c in row if isinstance(c.value, str) and (c.value.startswith('#') or c.value.startswith('Err:'))]
 chk('keine Formelfehler', not errs, errs[:3])
-chk('16 Register, Treiberbaum, 10 Simulationsblätter', sum(n.startswith('R_') and n != 'R_DT' for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 10 and 'R_DT' in wb.sheetnames, wb.sheetnames[:8])
+chk('16 Register, Treiberbaum, 10 Simulationsblätter', sum(n.startswith('R_') and n not in ('R_DT', 'R_Ranking') for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 10 and 'R_DT' in wb.sheetnames and 'R_Ranking' in wb.sheetnames, wb.sheetnames[:8])
 mo = [r for r in load('mo_monthly') if r['region'] == 'Alle' and r['dim'] == 'Alle' and r['member'] == 'Alle' and r['month'] == '2026-09'][0]
 r = wb['R_MO']; chk('R_MO Umsatz Sept. 2026 = Rohdaten', abs(r['C13'].value - mo['revenue_k']) < 1e-6, (r['C13'].value, mo['revenue_k']))
 er = [x for x in load('er_monthly') if x['region'] == 'Alle']; ref = sum(x['ebit_k'] for x in er)
@@ -44,6 +44,12 @@ w8 = wb['Sim_Programme']; v8 = [w8.cell(5 + i, 7).value for i in range(5)]
 chk('Sim_Programme: mittlerer Fall (±15 %), Gewinnwahrscheinlichkeit (±4 Pkt.) und Amortisation (±1 Monat) nahe Dashboard', near(v8[0], B['s8'][0][1], 0.15) and abs(v8[3] - B['s8'][3][1]) < 4 and abs(v8[4] - B['s8'][4][1]) <= 1 and v8[1] < v8[0] < v8[2], v8)
 w5 = wb['Sim_Netz']; v5 = [w5.cell(5 + i, 6).value for i in range(5)]
 chk('Sim_Netz: Ausgangslage = Dashboard (Lieferzeit, P90, Fracht, Fixkosten, Gesamtkosten)', all(abs(v5[i] - B['s5'][i][1]) < 0.01 for i in range(5)), v5)
+rr = wb['R_Ranking']; tvd = load('tv_dealer'); so = sorted(tvd, key=lambda d: d['order_to_shop_h'])[:15]
+chk('R_Ranking: erste 15 Händler (Bestellung bis Werkstatt) = Rohdaten, Anzahl unter Ziel stimmt', [rr.cell(13 + i, 2).value for i in range(15)] == [d['name'] for d in so] and rr['J8'].value == sum(d['order_to_shop_h'] > 36 for d in tvd), (rr['J8'].value,))
+hr = next(i for i in range(30, 70) if rr.cell(i, 1).value == 'Register')
+def rk_(ds, k, hib):
+    rows = load(ds); me = next(z for z in rows if z['id'] == 'H-001')[k]; return 1 + sum(1 for y in rows if (y[k] > me if hib else y[k] < me))
+chk('R_Ranking: Händler-Steckbrief (Rang in Umsatz, Teileverfügbarkeit, Deckungsgrad) = Rohdaten', [rr.cell(hr + 1 + i, 4).value for i in (0, 2, 8)] == [rk_('mo_dealer', 'revenue_k', 1), rk_('tv_dealer', 'order_to_shop_h', 0), rk_('er_dealer', 'absorption_pct', 1)], [rr.cell(hr + 1 + i, 4).value for i in (0, 2, 8)])
 chk('Blatt Szenarien (Vorlage) vorhanden', 'Szenarien' in wb.sheetnames)
 abs_ = [x['absorption_pct'] for x in load('er_monthly')]; chk('Absorptionsquote ohne Deckelung', max(abs_) >= 100, max(abs_))
 shutil.rmtree(tmp, ignore_errors=True)
