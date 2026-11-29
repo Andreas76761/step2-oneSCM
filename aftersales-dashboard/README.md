@@ -8,8 +8,8 @@ Dieser Ordner ist die Quelle der Wahrheit für das veröffentlichte Dashboard. E
 
 | Ordner | Inhalt |
 |---|---|
-| `src/` | Die Seite: `index.html` (Markup), `styles.css` (Stile) und 43 Skripte (`app.js` Kern, `calcs.js` und `v3calc.js` berechnete Datensätze, `v3.js` neue Register, `sim.js` Simulationen, `imp*.js`/`exp.js` Import und Export, `bk*.js` Booklet, `chat.js` Chat …). Die Reihenfolge der Skripte steht in `index.html`. |
-| `data/` | Alle 83 Datensätze als JSON (`_manifest.json` listet Titel und Beschreibung). Blattnamen des Excel-Imports = Dateinamen. |
+| `src/` | Die Seite: `index.html` (Markup), `styles.css` (Stile) und 45 Skripte (`app.js` Kern, `calcs.js` und `v3calc.js` berechnete Datensätze, `v3.js` neue Register, `sim.js` Simulationen, `imp*.js`/`exp.js` Import und Export, `bk*.js` Booklet, `chat.js` Chat …). Die Reihenfolge der Skripte steht in `index.html`. |
+| `data/` | Alle 101 Datensätze als JSON (`_manifest.json` listet Titel und Beschreibung). Blattnamen des Excel-Imports = Dateinamen. |
 | `excel/` | Generator des Excel-Templates (`main.py`) mit 16 Registern, Treiberbaum, Händler-Rankings, 9 Simulationen (5 als Formeln, 4 Zufallsmodelle mit festen Zufallszahlen) und allen Datenblättern. |
 | `test/` | Browser-Testlauf mit Laufzeit-Ersatz (`dash-mock.js`), Server (`server.js`) und Prüfungen (`run.js`). |
 
@@ -19,9 +19,10 @@ Die CI (`.github/workflows/aftersales-dashboard.yml`) führt beide Testläufe be
 
 ```bash
 npm install                 # d3 für den Laufzeit-Ersatz (Playwright wird mitgeführt)
-npm test                    # Browser-Testlauf, 211 Prüfungen
+npm test                    # Browser-Testlauf, 213 Prüfungen
 npm run test:shots          # zusätzlich Screenshots nach test/screenshots/
-npm run test:excel          # Excel-Template bauen, mit LibreOffice rechnen, Kernwerte prüfen
+npm run test:excel          # Excel-Template bauen, mit LibreOffice rechnen, Kernwerte, Simulationen und Rankings prüfen (21 Prüfungen)
+npm run test:kpi            # Kennzahlen aller 16 Register im Excel-Template gegen die Dashboard-Rechnung vergleichen (Region, Monat, Dimension)
 npm run test:export         # Booklet als PDF, Word und PowerPoint erzeugen (nach test/export/), zum Ansehen
 ```
 
@@ -67,4 +68,4 @@ Die Datenbankregeln, die ein Bearbeiten durch Bearbeiter erst ermöglichen und B
 * Alle Daten sind erfunden. Die Kopplungsfaktoren der Gesamtrechnung (`data/sim_coupling.json`) und die Annahmen in `data/sim_params.json` (Wareneinsatzquote, Kapitalkostensatz, Lieferfähigkeit) sind Annahmen, keine Messwerte.
 * In der Gesamtrechnung sind die Fixkosten so kalibriert, dass die Ausgangslage dem Betriebsergebnis im Register Ertrag entspricht.
 * Rechengrößen der Simulationen stehen in `data/sim_assumptions.json` (35 Werte, per Import änderbar) und `data/sim_params.json` (Regler). Fest im Code bleiben nur technische Größen wie der Tagesablauf-Aufbau der Werkstatt-Simulation (Arbeitsprofil je Stunde) und Zufallsstartwerte.
-* Vorjahreswerte (`*_py`) und Händlerdaten der fünf neuen Register sind erfundene Testdaten.
+* Vorjahreswerte (`*_py`) und Händlerdaten (`*_dealer`) sind erfundene Testdaten.

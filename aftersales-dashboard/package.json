@@ -9,6 +9,7 @@
     "test:shots": "node test/run.js --shots test/screenshots",
     "excel": "python3 excel/main.py Aftersales_Parts_Excel_Template_v3.xlsx",
     "test:excel": "python3 excel/test_template.py",
+    "test:kpi": "python3 excel/test_kpi_compare.py",
     "test:export": "node test/export-check.js test/export"
   },
   "devDependencies": {

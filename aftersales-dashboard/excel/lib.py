@@ -21,8 +21,18 @@ def spec_from_calcs():
     for bu in ['mo','pm','pr','lg','tr','wa','cu','co','mt','iv','mk']:
         i=t.find(f"dash.calc('kpi_{bu}'"); seg=t[i:i+60000]
         m=re.search(r"const defs = (\[\[.*?\]\]);",seg,re.S); out[bu]=json.loads(m.group(1))
-        out[bu]=[[k,l,f,h,tg,1 if k in SUMKPI else 0] for k,l,f,h,tg,_ in out[bu]]
+        out[bu]=[[k,l,f,h,tg,1 if k in SUMKPI else 0,1 if cnt else 0] for k,l,f,h,tg,cnt in out[bu]]
     t3=open(os.path.join(SRC,'v3calc.js'),encoding='utf-8').read()
     sp=json.loads(re.search(r"window.__v3spec = (\{.*?\});\n",t3,re.S).group(1))
-    for k,v in sp.items(): out[k]=[[a,b,c,d,e,(1 if f=='sum' else 0)] for a,b,c,d,e,f in v]
+    for k,v in sp.items():
+        i=t3.find(f"dash.calc('kpi_{k}'"); cn={}
+        if i>=0:
+            mm=re.search(r"const defs = (\[\[.*?\]\]);",t3[i:i+60000],re.S)
+            if mm: cn={d[0]:(1 if d[5] else 0) for d in json.loads(mm.group(1))}
+        out[k]=[[a,b,c,d,e,(1 if f=='sum' else 0),cn.get(a,0)] for a,b,c,d,e,f in v]
     return out
+
+def shares():
+    """Regionsanteile (SH) und Merkmalsanteile (MS) aus calcs.js – skalieren die Ziele der Mengen-Kennzahlen."""
+    t=open(os.path.join(SRC,'calcs.js'),encoding='utf-8').read(); seg=t[t.find("dash.calc('kpi_mo'"):][:12000]
+    return json.loads(re.search(r"const SH = (\{.*?\});",seg).group(1)), json.loads(re.search(r"MS = (\{.*?\});",seg,re.S).group(1))

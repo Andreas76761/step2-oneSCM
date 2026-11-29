@@ -15,6 +15,9 @@ def lists(wb):
     head(ws,1,['Monat','Region','Zeitraum','Dimension','Merkmal'])
     for i,m in enumerate(mon,2): ws.cell(i,1,m)
     for i,m in enumerate(reg,2): ws.cell(i,2,m)
+    SH,MS=shares(); head(ws,1,['Anteil Region'],col=6); head(ws,1,['Anteil Merkmal'],col=7)
+    for i,m in enumerate(reg,2): ws.cell(i,6,SH[m])
+    for i,m in enumerate(mem,2): ws.cell(i,7,MS.get(m,1))
     for i,m in enumerate(['Monat','Quartal','Jahr bis Monat'],2): ws.cell(i,3,m)
     for i,m in enumerate(dims,2): ws.cell(i,4,m)
     for i,m in enumerate(mem,2): ws.cell(i,5,m)
@@ -47,7 +50,7 @@ def register(wb,bu,spec,nm,nreg,nmem):
         core=f"SUMPRODUCT({base}*{month_cond}*{col(field)})"
         return core if sumv else core+'/$E$6'
     per=f"({col('month')}>=$E$7)*({col('month')}<=$B$5)"; prev=f"({col('month')}=$E$8)"
-    for i,(key,label,fmt,hib,tgt,sm) in enumerate(spec):
+    for i,(key,label,fmt,hib,tgt,sm,cnt) in enumerate(spec):
         r=13+i; f=FMT.get(fmt,'#,##0.0')
         ws.cell(r,1,label); ws.cell(r,2,fmt); ws.cell(r,10,key)
         ws.cell(r,3,'='+agg(key,per,sm)).number_format=f
@@ -58,7 +61,10 @@ def register(wb,bu,spec,nm,nreg,nmem):
             ws.cell(r,11,f'Spalte {tgt}'); ws.cell(r,5,'='+agg(tgt,per,sm)).number_format=f
         else:
             c=ws.cell(r,11,tgt); c.fill=INP; c.number_format=f
-            ws.cell(r,5,f'=K{r}*'+('$E$6' if sm else '1')).number_format=f
+            fac=''
+            if cnt:
+                fac='*INDEX(Listen!$F$2:$F$7,MATCH($B$4,Listen!$B$2:$B$7,0))'+(f'*INDEX(Listen!$G$2:$G${nmem+1},MATCH($B$8,Listen!$E$2:$E${nmem+1},0))' if hasdim else '')
+            ws.cell(r,5,f'=K{r}{fac}*'+('$E$6' if sm else '1')).number_format=f
         ws.cell(r,6,f'=IFERROR(IF(H{r}="höher = besser",C{r}/E{r},E{r}/C{r}),"")').number_format='0.0%'
         ws.cell(r,7,f'=IF(F{r}="","–",IF(F{r}>=1,"grün",IF(F{r}>=0.95,"gelb","rot")))')
     last=12+len(spec); rng=f'G13:G{last}'
@@ -70,7 +76,7 @@ def register(wb,bu,spec,nm,nreg,nmem):
     head(ws,v0,['Monat']+[s[1] for s in spec]+['Gewählt (Ist)','Ziel (Gewählt)'])
     for m in range(12):
         r=v0+1+m; ws.cell(r,1,f'=INDEX(Listen!$A$2:$A$13,{m+1})')
-        for j,(key,label,fmt,hib,tgt,sm) in enumerate(spec):
+        for j,(key,label,fmt,hib,tgt,sm,cnt) in enumerate(spec):
             ws.cell(r,2+j,f"=SUMPRODUCT({base}*({col('month')}=$A{r})*{col(key)})").number_format=FMT.get(fmt,'#,##0.0')
         a=CL(2); b=CL(1+len(spec))
         ws.cell(r,2+len(spec),f'=INDEX({a}{r}:{b}{r},MATCH($B$9,$A$13:$A${last},0))')
