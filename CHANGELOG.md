@@ -7,6 +7,9 @@
 - **FAQ-Sammelfreigabe (ADR-084):** aktuelle Entwürfe einer Sprache nebeneinander prüfen und ausgewählte in einem Schritt freigeben; Einträge mit Prüfbefund oder eigener letzter Bearbeitung bleiben gesperrt (Vier-Augen-Prinzip).
 - Migration `036_chapter_translation_batches.sql`; Tests T-211, T-212, E2E T-238 (axe); Anforderungen NFR-70, NFR-71.
 
+### Behoben
+- Kapitel-Stapel setzt nach einem Abbruch des Workers die eigene, halb übersetzte Übersetzung fort; Sammelfreigabe erst nach dem Laden der gewählten Sprache und in Teilen zu je 200 Einträgen (PR #30).
+
 ## 0.27.0 – Etappe 27 (06.11.2026)
 
 ### Hinzugefügt

@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { failChapterBatch, runChapterBatch } from '../src/services/chapterTranslationBatches.js';
+import { createTranslation } from '../src/services/translations.js';
+import { withProject } from '../src/services/projects.js';
 import { client } from './api-helpers.js';
 import { freshDatabase, tempDir } from './helpers.js';
 
@@ -72,6 +75,38 @@ describe('Etappe 28', () => {
       expect((await call('GET', `/translation-batches/${started.json.id}`, undefined, 'u-admin', other.id)).status).toBe(404);
       // Französisch: alle drei Kapitel fehlen
       expect((await call('GET', '/translation-batches/preview?language=fr')).json).toMatchObject({ pending: 3, missing: 3, outdated: 0 });
+    } finally {
+      await built.app.close();
+    }
+  });
+
+  it('[T-211] Kapitel-Stapel nach Abbruch des Workers: eigene, halb übersetzte Übersetzung wird fortgesetzt statt übersprungen', async () => {
+    const built = await build('chapter-batch-resume');
+    const call = client(built);
+    try {
+      const c = await make(call)('Retoure buchen', 'Mit dieser Anleitung buchen Sie eine Retoure.', ['Öffnen Sie **Retouren**', 'Klicken Sie auf **Buchen**']);
+      await call('PATCH', '/projects/p_default', { languages: ['en'] });
+      const ctx = withProject(built.ctx, 'p_default');
+      // Zustand nach Absturz: Übersetzung angelegt und dem Auftrag zugeordnet, KI-Lauf „processing“, done = 0
+      const t = await createTranslation(ctx, { chapterId: c.chapterId, language: 'en' }, 'u-redaktion');
+      await ctx.db.run("UPDATE translations SET job_status = 'processing' WHERE id = ?", t.id);
+      const ts = new Date().toISOString();
+      await ctx.db.run(
+        "INSERT INTO chapter_translation_batches (id, project_id, language, status, total, chapter_ids, translation_ids, created_by, created_at) VALUES ('ctb_x', 'p_default', 'en', 'processing', 1, ?, ?, 'u-redaktion', ?)",
+        JSON.stringify([c.chapterId]), JSON.stringify([t.id]), ts,
+      );
+      // fehlgeschlagener Job: eigener Entwurf wieder startbar
+      await failChapterBatch(ctx, 'ctb_x', 'Worker beendet');
+      expect((await call('GET', `/translations/${t.id}`)).json).toMatchObject({ jobStatus: 'failed' });
+      // erneuter Lauf (Wiederholung des Jobs): dieselbe Übersetzung wird fertig übersetzt
+      await ctx.db.run("UPDATE chapter_translation_batches SET status = 'processing' WHERE id = 'ctb_x'");
+      await runChapterBatch(ctx, 'ctb_x');
+      const b = (await call('GET', '/translation-batches/ctb_x')).json;
+      expect(b).toMatchObject({ status: 'completed', done: 1, skipped: 0, failed: 0, translationIds: [t.id] });
+      expect(b.translated + b.flagged).toBe(1);
+      const list = (await call('GET', `/translations?chapterId=${c.chapterId}`)).json;
+      expect(list).toEqual([expect.objectContaining({ id: t.id, jobStatus: 'completed' })]);
+      expect(list[0].translated).toBe(list[0].blocks);
     } finally {
       await built.app.close();
     }

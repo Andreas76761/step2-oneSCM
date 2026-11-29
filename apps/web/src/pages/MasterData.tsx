@@ -556,30 +556,47 @@ function FaqApproveCard({ languages, rev, onChanged }: { languages: string[]; re
   const [params] = useSearchParams();
   const [lang, setLang] = useState(() => (languages.includes(params.get('sprache') ?? '') ? params.get('sprache')! : languages[0]));
   const list = useLoad<any[]>(`/faq/translations/approvable?language=${lang}`, [lang, rev]);
-  const ready = (list.data ?? []).filter((t) => !t.blocked);
+  // Sprache, zu der die angezeigte Liste gehört: beim Sprachwechsel bleibt die alte Antwort stehen, bis die neue da ist –
+  // so lange ist nichts auswählbar und nichts freigebbar (sonst gälte die Freigabe der neuen Sprache)
+  const [shownLang, setShownLang] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   // neu geladen: alle freigebbaren vorausgewählt
-  useEffect(() => setPicked(ready.map((t) => t.faqId)), [list.data]);
+  useEffect(() => {
+    if (!list.data) return;
+    setShownLang(lang);
+    setPicked(list.data.filter((t) => !t.blocked).map((t) => t.faqId));
+  }, [list.data]);
+  const switchLang = (l: string) => (setPicked([]), setLang(l));
+  const fresh = shownLang === lang && !list.loading && !list.error;
+  const items = fresh ? list.data ?? [] : [];
+  const ready = items.filter((t) => !t.blocked);
   const [busy, setBusy] = useState(false);
   const name = LANG_DE[lang] ?? lang.toUpperCase();
   const approve = async () => {
     setBusy(true);
+    const approved: string[] = [];
+    const skipped: { faqId: string; detail: string }[] = [];
     try {
-      const r = await post<any>('/faq/translations/approve', { language: lang, faqIds: picked });
-      notify(`${r.approved.length} Übersetzung${r.approved.length === 1 ? '' : 'en'} (${name}) freigegeben.${r.skipped.length ? ` ${r.skipped.length} nicht freigegeben: ${r.skipped[0].detail}` : ''}`, r.skipped.length ? 'error' : undefined);
-      list.reload();
-      onChanged();
+      // der Server nimmt höchstens 200 Einträge je Anfrage – größere Auswahl in Teilen senden
+      for (let i = 0; i < picked.length; i += 200) {
+        const r = await post<any>('/faq/translations/approve', { language: lang, faqIds: picked.slice(i, i + 200) });
+        approved.push(...r.approved);
+        skipped.push(...r.skipped);
+      }
+      notify(`${approved.length} Übersetzung${approved.length === 1 ? '' : 'en'} (${name}) freigegeben.${skipped.length ? ` ${skipped.length} nicht freigegeben: ${skipped[0].detail}` : ''}`, skipped.length ? 'error' : undefined);
     } catch (e) {
-      notify(errorText(e), 'error');
+      notify(`${approved.length ? `${approved.length} freigegeben, dann: ` : ''}${errorText(e)}`, 'error');
     } finally {
       setBusy(false);
+      list.reload();
+      onChanged();
     }
   };
-  if (!list.data?.length && list.data) return (
+  if (fresh && !items.length) return (
     <Card title="Übersetzungen freigeben">
       <div className="filters">
         <label className="inline">Sprache
-          <select value={lang} onChange={(e) => setLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
+          <select value={lang} onChange={(e) => switchLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
         </label>
         <span className="small">✓ Keine Entwürfe in {name} warten auf Freigabe.</span>
       </div>
@@ -589,13 +606,13 @@ function FaqApproveCard({ languages, rev, onChanged }: { languages: string[]; re
     <Card title="Übersetzungen freigeben">
       <div className="filters">
         <label className="inline">Sprache
-          <select value={lang} onChange={(e) => setLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
+          <select value={lang} onChange={(e) => switchLang(e.target.value)}>{languages.map((l) => <option key={l} value={l}>{LANG_DE[l] ?? l.toUpperCase()}</option>)}</select>
         </label>
-        <span className="small">{list.data?.length ?? 0} Entwürfe · {ready.length} von Ihnen freigebbar</span>
+        <span className="small" aria-live="polite">{fresh ? `${items.length} Entwürfe · ${ready.length} von Ihnen freigebbar` : 'Lade …'}</span>
       </div>
       <ErrorBox error={list.error} />
       <ul className="plain approve-list">
-        {list.data?.map((t) => (
+        {items.map((t) => (
           <li key={t.faqId}>
             <label className="approve-item">
               <input type="checkbox" disabled={!!t.blocked} checked={picked.includes(t.faqId)}
@@ -616,7 +633,7 @@ function FaqApproveCard({ languages, rev, onChanged }: { languages: string[]; re
       {ready.length > 0 && (
         <div className="row-actions">
           <button className="btn small" onClick={() => setPicked(picked.length === ready.length ? [] : ready.map((t) => t.faqId))}>{picked.length === ready.length ? 'Auswahl aufheben' : 'Alle auswählen'}</button>
-          <button className="btn primary" disabled={busy || !picked.length} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
+          <button className="btn primary" disabled={busy || !fresh || !picked.length} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
         </div>
       )}
     </Card>

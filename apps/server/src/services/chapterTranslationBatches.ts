@@ -100,24 +100,29 @@ export async function runChapterBatch(ctx: Ctx, batchId: string) {
     let field: 'translated' | 'flagged' | 'skipped' | 'failed';
     let translationId: string | null = null;
     try {
-      const t = await createTranslation(ctx, { chapterId, language: lang }, actor);
-      translationId = t.id;
-      // direkt im Auftrag (kein weiterer Job je Kapitel): Absätze und Titel vorübersetzen
-      await db.run("UPDATE translations SET job_status = 'queued' WHERE id = ?", t.id);
-      await runMachineTranslation(ctx, t.id, actor);
+      // Fortsetzung nach einem Abbruch des Workers: eine von diesem Auftrag bereits angelegte Übersetzung weiterführen
+      // (nur ihre noch offenen Absätze), statt sie als „schon vorhanden“ zu überspringen
+      const owned = parseJson<string[]>((await db.get('SELECT translation_ids FROM chapter_translation_batches WHERE id = ?', batchId))?.translation_ids, []);
+      const resumed = owned.length
+        ? await db.get(`SELECT id FROM translations WHERE chapter_id = ? AND language = ? AND status = 'draft' AND id IN (${owned.map(() => '?').join(',')})`, chapterId, lang, ...owned)
+        : undefined;
+      const tid = resumed ? (resumed.id as string) : (await createTranslation(ctx, { chapterId, language: lang }, actor)).id;
+      translationId = tid;
+      // Zugehörigkeit sofort festhalten – vor dem Übersetzen –, damit ein Neustart sie wiederfindet
+      if (!resumed) await db.run('UPDATE chapter_translation_batches SET translation_ids = ? WHERE id = ?', json([...owned, tid]), batchId);
+      // direkt im Auftrag (kein weiterer Job je Kapitel): offene Absätze und Titel vorübersetzen
+      await db.run("UPDATE translations SET job_status = 'queued', job_error = NULL WHERE id = ?", tid);
+      await runMachineTranslation(ctx, tid, actor);
       const s = await db.get<{ total: number; done: number; flagged: number }>(
-        "SELECT COUNT(*) AS total, SUM(CASE WHEN text IS NOT NULL THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN issues <> '[]' THEN 1 ELSE 0 END) AS flagged FROM translation_blocks WHERE translation_id = ?", t.id,
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN text IS NOT NULL THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN issues <> '[]' THEN 1 ELSE 0 END) AS flagged FROM translation_blocks WHERE translation_id = ?", tid,
       );
       field = Number(s?.flagged ?? 0) || Number(s?.done ?? 0) < Number(s?.total ?? 0) ? 'flagged' : 'translated';
     } catch (e) {
-      // 404/409/422: Kapitel inzwischen übersetzt, gelöscht oder ohne Freigabe
-      field = e instanceof Problem && [404, 409, 422].includes(e.status) ? 'skipped' : 'failed';
+      // 404/409/422 beim Anlegen: Kapitel inzwischen anderweitig übersetzt, gelöscht oder ohne Freigabe
+      field = !translationId && e instanceof Problem && [404, 409, 422].includes(e.status) ? 'skipped' : 'failed';
       if (translationId) await db.run("UPDATE translations SET job_status = 'failed', job_error = ? WHERE id = ?", String((e as Error).message).slice(0, 500), translationId);
     }
-    await db.run(
-      `UPDATE chapter_translation_batches SET done = done + 1, ${field} = ${field} + 1${translationId ? ', translation_ids = ?' : ''} WHERE id = ?`,
-      ...(translationId ? [json([...parseJson<string[]>((await db.get('SELECT translation_ids FROM chapter_translation_batches WHERE id = ?', batchId))?.translation_ids, []), translationId]), batchId] : [batchId]),
-    );
+    await db.run(`UPDATE chapter_translation_batches SET done = done + 1, ${field} = ${field} + 1 WHERE id = ?`, batchId);
   }
   const status = aborted === 'cancelled' ? 'cancelled' : aborted ? 'failed' : 'completed';
   await db.run('UPDATE chapter_translation_batches SET status = ?, error = ?, finished_at = ? WHERE id = ?', status, aborted && aborted !== 'cancelled' ? aborted : null, now(), batchId);
@@ -133,6 +138,14 @@ export async function runChapterBatch(ctx: Ctx, batchId: string) {
 
 export async function failChapterBatch(ctx: Ctx, batchId: string, error: string) {
   await ctx.db.run("UPDATE chapter_translation_batches SET status = 'failed', error = ?, finished_at = ? WHERE id = ? AND status IN ('queued','processing')", error.slice(0, 500), now(), batchId);
+  // eigene, mitten im Übersetzen stehengebliebene Entwürfe wieder startbar machen („KI-Übersetzung“ in der Oberfläche)
+  const owned = parseJson<string[]>((await ctx.db.get('SELECT translation_ids FROM chapter_translation_batches WHERE id = ?', batchId))?.translation_ids, []);
+  if (owned.length) {
+    await ctx.db.run(
+      `UPDATE translations SET job_status = 'failed', job_error = ? WHERE job_status IN ('queued','processing') AND id IN (${owned.map(() => '?').join(',')})`,
+      'Stapelübersetzung abgebrochen – bitte die KI-Übersetzung erneut starten.', ...owned,
+    );
+  }
 }
 
 export async function listChapterBatches(ctx: Ctx, lang?: string) {
