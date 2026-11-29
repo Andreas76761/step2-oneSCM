@@ -291,6 +291,50 @@ export async function approveFaqTranslation(ctx: Ctx, faqId: string, lang: strin
   return dto(source, await ctx.db.get('SELECT * FROM faq_translations WHERE faq_id = ? AND language = ?', faqId, lang), lang);
 }
 
+/**
+ * Sammelfreigabe (ADR-084): aktuelle Entwürfe einer Sprache zum Prüfen nebeneinander – mit Grund, falls eine Freigabe durch
+ * diese Person nicht möglich ist (Prüfbefund oder eigene letzte Bearbeitung, Vier-Augen-Prinzip).
+ */
+export async function approvableFaqTranslations(ctx: Ctx, lang: string, user: User) {
+  await targetLanguage(ctx, lang);
+  const rows = await ctx.db.all(
+    `SELECT t.*, f.question AS source_question, f.answer AS source_answer FROM faq_translations t JOIN faq_entries f ON f.id = t.faq_id
+     WHERE t.project_id = ? AND t.language = ? AND t.status = 'draft' AND f.language = 'de' ORDER BY f.position, f.created_at`, ctx.projectId, lang,
+  );
+  return rows
+    .filter((t) => t.source_hash === faqHash(String(t.source_question), String(t.source_answer)))
+    .map((t) => {
+      const issues = parseJson<TranslationIssue[]>(t.issues, []);
+      return {
+        faqId: t.faq_id as string, sourceQuestion: String(t.source_question), sourceAnswer: String(t.source_answer), question: String(t.question), answer: String(t.answer),
+        mode: t.mode as string, issues, updatedBy: t.updated_by as string, updatedAt: t.updated_at as string,
+        blocked: issues.length ? 'issues' as const : t.updated_by === user.id ? 'own_edit' as const : null,
+      };
+    });
+}
+
+/** Mehrere Entwürfe einer Sprache freigeben – jeder einzeln mit allen Regeln der Einzelfreigabe; Fehler werden gesammelt */
+export async function approveFaqTranslations(ctx: Ctx, input: { language?: unknown; faqIds?: unknown }, user: User) {
+  if (typeof input.language !== 'string') throw badRequest('language ist Pflicht.');
+  const lang = await targetLanguage(ctx, input.language);
+  if (!Array.isArray(input.faqIds) || !input.faqIds.length || input.faqIds.length > 200 || input.faqIds.some((x) => typeof x !== 'string')) {
+    throw badRequest('faqIds muss eine Liste von 1 bis 200 FAQ-IDs sein.');
+  }
+  const approved: string[] = [];
+  const skipped: { faqId: string; detail: string }[] = [];
+  for (const faqId of [...new Set(input.faqIds as string[])]) {
+    try {
+      await approveFaqTranslation(ctx, faqId, lang, user);
+      approved.push(faqId);
+    } catch (e) {
+      if (!(e instanceof Problem)) throw e;
+      skipped.push({ faqId, detail: e.message });
+    }
+  }
+  if (approved.length) await audit(ctx, user.id, 'faq.translations_bulk_approved', 'project', ctx.projectId, { language: lang, approved: approved.length, skipped: skipped.length });
+  return { language: lang, approved, skipped };
+}
+
 export async function deleteFaqTranslation(ctx: Ctx, faqId: string, lang: string, user: User) {
   await sourceOf(ctx, faqId);
   const res = await ctx.db.run('DELETE FROM faq_translations WHERE faq_id = ? AND language = ?', faqId, lang);

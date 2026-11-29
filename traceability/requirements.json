@@ -809,5 +809,23 @@
     "documentation": [
       "docs/adr/ADR-081-wochenuebersicht-uebersetzungen.md"
     ]
+  },
+  {
+    "id": "NFR-70",
+    "title": "Alle freigegebenen Kapitel ohne Übersetzung der aktuellen Fassung einer Sprache in einem Schritt anlegen und per KI vorübersetzen, mit Vorschau, Fortschritt, Abbruch und Ergebnis-Hinweis",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-083-kapitel-stapeluebersetzung.md"
+    ]
+  },
+  {
+    "id": "NFR-71",
+    "title": "Übersetzte häufige Fragen einer Sprache gesammelt prüfen und freigeben – ohne Prüfbefund und nach dem Vier-Augen-Prinzip",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-084-faq-sammelfreigabe.md"
+    ]
   }
 ]

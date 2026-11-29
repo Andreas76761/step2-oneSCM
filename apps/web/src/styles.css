@@ -716,3 +716,7 @@ div.reader-lang-note p { margin: 0; }
 .faq-translations li { margin: 6px 0; }
 .faq-tr-edit { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
 .faq-tr-edit textarea, .faq-tr-edit input { width: 100%; }
+.approve-list > li { border-top: 1px solid var(--border); padding: 8px 0; }
+.approve-item { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.approve-item input { margin-top: 4px; min-width: 18px; min-height: 18px; }
+.batch-chapters ul { margin: 4px 0 0; padding-left: 1.1rem; }

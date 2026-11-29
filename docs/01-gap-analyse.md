@@ -161,6 +161,15 @@ Umfang vom Auftraggeber am 24.09.2026 festgelegt: einklappbare Navigation mit St
 | Stammdaten (NFR-19) | ✅ Gliederungen je Variante mit Versionen, Upload/Export; Abkürzungen, Glossar, Bildverzeichnis, FAQ, Planung ([ADR-032](adr/ADR-032-stammdaten-gliederungen.md)) |
 | Draft Manual (NFR-20) | ✅ Zuordnung automatisch/manuell, Kennzeichnung Dopplung/Lücke/Widerspruch/Warnung, Export ([ADR-033](adr/ADR-033-draft-manual.md)) |
 
+## 1.30 Stand nach Etappe 28 (29.11.2026)
+
+Umfang vom Auftraggeber am 29.11.2026 festgelegt: FAQ-Sammelfreigabe, Kapitel als Stapel übersetzen.
+
+| Punkt | Ergebnis |
+|---|---|
+| Kapitel als Stapel übersetzen (NFR-70) | ✅ fehlende und veraltete Kapitel je Sprache anlegen und per KI vorübersetzen, Vorschau, Fortschritt, Abbruch ([ADR-083](adr/ADR-083-kapitel-stapeluebersetzung.md)) |
+| FAQ-Sammelfreigabe (NFR-71) | ✅ Prüfliste je Sprache, Freigabe ausgewählter Entwürfe mit allen Regeln der Einzelfreigabe ([ADR-084](adr/ADR-084-faq-sammelfreigabe.md)) |
+
 ## 1.29 Stand nach Etappe 27 (06.11.2026)
 
 Umfang vom Auftraggeber am 06.11.2026 festgelegt: FAQ-Stapelübersetzung, Wunsch mit Begründung, Sprachnamen grammatisch, Wochenübersicht.

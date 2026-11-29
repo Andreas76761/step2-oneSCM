@@ -1462,7 +1462,7 @@ test('[T-232] Leseransicht: Suche mit Hervorhebung, Glossar-Erklärungen; Druck 
   const glossary = page.getByRole('region', { name: 'Glossar' });
   await expect(glossary).toContainText('Beleg, der eine Warensendung begleitet.');
   await expect(glossary).toContainText('Dealer-Management-System');
-  // Kopf-/Fußzeile schreibt ein Effekt nach dem Rendern – daher warten statt einmal lesen
+  // Kopf-/Fußzeile als Stilblock der Druckseite (zum selben Stand wie das Deckblatt gerendert)
   const header = () => page.locator('style[data-print-header]').textContent();
   await expect.poll(header).toContain('für Dealer');
   await expect.poll(header).toContain('Nur intern');
@@ -1849,5 +1849,52 @@ test('[T-237] Übersetzungswunsch mit Begründung auf Tschechisch (grammatische 
   const preview = page.getByLabel('Vorschau Ihrer Übersicht');
   await expect(preview).toContainText(/Übersetzungsw(unsch|ünsche) offen/);
   await expect(preview).toContainText('E2E Inventur zählen (Tschechisch): 1');
+  expect(await axe()).toEqual([]);
+});
+
+test('[T-238] Kapitel als Stapel übersetzen (Fortschritt, Ergebnis) und FAQ-Sammelfreigabe mit Vier-Augen-Prinzip', async ({ page, request }) => {
+  const { default: AxeBuilder } = await import('@axe-core/playwright');
+  const axe = async () => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+  const red = { 'X-User-Id': 'u-redaktion' };
+  expect((await request.patch('/api/v1/projects/p_default', { headers: { 'X-User-Id': 'u-admin' }, data: { languages: ['en', 'pl'] } })).ok()).toBe(true);
+  const c = await (await request.post('/api/v1/chapter-assistant', { headers: red, data: {
+    title: 'E2E Umlagerung buchen', purpose: 'Mit dieser Anleitung buchen Sie eine Umlagerung.', steps: ['Öffnen Sie **Lager › Umlagerung**', 'Klicken Sie auf **Buchen**'], result: 'Erledigt.',
+  } })).json();
+  expect((await request.post(`/api/v1/chapter-versions/${c.versionId}/submit`, { headers: red, data: {} })).ok()).toBe(true);
+  expect((await request.post(`/api/v1/chapter-versions/${c.versionId}/approve`, { headers: { 'X-User-Id': 'u-freigabe' }, data: { comment: 'ok' } })).ok()).toBe(true);
+
+  // Übersetzungen: alle Kapitel ohne polnische Übersetzung in einem Schritt vorübersetzen
+  await page.goto('/uebersetzungen?sprache=pl');
+  const batch = page.locator('.card', { hasText: 'Kapitel als Stapel übersetzen' });
+  await expect(batch.getByLabel('Sprache')).toHaveValue('pl');
+  await expect(batch).toContainText(/\d+ Kapitel ohne Übersetzung · \d+ mit veralteter Übersetzung/);
+  await batch.getByText('Welche Kapitel?').click();
+  await expect(batch).toContainText('E2E Umlagerung buchen');
+  expect(await axe()).toEqual([]);
+  await batch.getByRole('button', { name: /Kapitel mit KI vorübersetzen/ }).click();
+  await expect(batch.getByRole('status', { name: 'Stand der Kapitel-Übersetzung Polnisch' })).toContainText('abgeschlossen', { timeout: 60_000 });
+  await expect(batch.getByText(/Alle freigegebenen Kapitel haben in Polnisch eine Übersetzung der aktuellen Fassung/)).toBeVisible();
+  // der Entwurf des neuen Kapitels ist da
+  await page.getByLabel('Kapitel für Übersetzungen').selectOption({ label: 'E2E Umlagerung buchen' });
+  await expect(page.getByRole('row', { name: /Polnisch/ })).toContainText('Entwurf');
+  expect(await axe()).toEqual([]);
+
+  // FAQ: zwei polnische Entwürfe der Redaktion, Sammelfreigabe durch die Administration
+  const f1 = await (await request.post('/api/v1/faq', { headers: red, data: { question: 'E2E Wie buche ich eine Umlagerung?', answer: 'Öffnen Sie die Umlagerung und buchen Sie.', status: 'published' } })).json();
+  const f2 = await (await request.post('/api/v1/faq', { headers: red, data: { question: 'E2E Wer prüft Umlagerungen?', answer: 'Die Lagerleitung prüft.', status: 'published' } })).json();
+  await request.put(`/api/v1/faq/${f1.id}/translations/pl`, { headers: red, data: { question: 'E2E Jak zaksięgować przesunięcie?', answer: 'Otwórz przesunięcie i zaksięguj.' } });
+  await request.put(`/api/v1/faq/${f2.id}/translations/pl`, { headers: red, data: { question: 'E2E Kto sprawdza przesunięcia?', answer: 'Kierownik magazynu sprawdza.' } });
+  await page.goto('/stammdaten/faq?sprache=pl');
+  const approve = page.locator('.card', { hasText: 'Übersetzungen freigeben' });
+  await expect(approve.getByLabel('Sprache')).toHaveValue('pl');
+  await expect(approve.getByText('E2E Jak zaksięgować przesunięcie?')).toBeVisible();
+  await expect(approve.getByRole('checkbox', { name: /E2E Jak zaksięgować przesunięcie\?/ })).toBeChecked();
+  await expect(approve.getByRole('checkbox', { name: /E2E Kto sprawdza przesunięcia\?/ })).toBeChecked();
+  expect(await axe()).toEqual([]);
+  await approve.getByRole('button', { name: /ausgewählte freigeben/ }).click();
+  await expect(page.getByText(/Übersetzungen? \(Polnisch\) freigegeben/)).toBeVisible();
+  await expect(approve.getByText('E2E Jak zaksięgować przesunięcie?')).toHaveCount(0);
+  await expect(page.locator('details.faq-entry', { hasText: 'E2E Wie buche ich eine Umlagerung?' }).locator('summary')).toContainText('PL ✓');
   expect(await axe()).toEqual([]);
 });

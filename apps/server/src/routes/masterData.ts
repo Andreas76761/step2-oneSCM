@@ -16,7 +16,7 @@ import { importMasterData } from '../services/masterDataImport.js';
 import { setRendition } from '../services/media.js';
 import { getSettings } from '../context.js';
 import {
-  approveFaqTranslation, cancelFaqBatch, deleteFaqTranslation, faqBatchPreview, faqTranslationSummary, getFaqBatch, listFaqBatches, listFaqTranslations, machineFaqTranslation,
+  approvableFaqTranslations, approveFaqTranslation, approveFaqTranslations, cancelFaqBatch, deleteFaqTranslation, faqBatchPreview, faqTranslationSummary, getFaqBatch, listFaqBatches, listFaqTranslations, machineFaqTranslation,
   saveFaqTranslation, startFaqBatch,
 } from '../services/faqTranslations.js';
 import { num, userOf } from './helpers.js';
@@ -130,6 +130,9 @@ export function masterDataRoutes(app: FastifyInstance, _ctx: Ctx) {
   app.get<{ Querystring: Record<string, string> }>('/faq', async (req) => (userOf(req.ctx, req), listFaq(req.ctx, req.query)));
   // Übersetzungen häufiger Fragen (ADR-077): lesen mit Leserecht, bearbeiten mit Bearbeitungs-, freigeben mit Freigaberecht
   app.get('/faq/translations', async (req) => (userOf(req.ctx, req), faqTranslationSummary(req.ctx)));
+  // Sammelfreigabe je Sprache (ADR-084)
+  app.get<{ Querystring: { language?: string } }>('/faq/translations/approvable', async (req) => approvableFaqTranslations(req.ctx, String(req.query.language ?? ''), userOf(req.ctx, req, 'approve')));
+  app.post<{ Body: any }>('/faq/translations/approve', async (req) => approveFaqTranslations(req.ctx, req.body ?? {}, userOf(req.ctx, req, 'approve')));
   // KI-Stapelübersetzung je Sprache (ADR-079)
   app.get<{ Querystring: { language?: string } }>('/faq/translation-batches', async (req) => (userOf(req.ctx, req), listFaqBatches(req.ctx, req.query.language || undefined)));
   app.get<{ Querystring: { language?: string } }>('/faq/translation-batches/preview', async (req) => (userOf(req.ctx, req, 'edit'), faqBatchPreview(req.ctx, String(req.query.language ?? ''))));

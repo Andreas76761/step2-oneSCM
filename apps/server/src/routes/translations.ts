@@ -5,12 +5,22 @@ import {
   approveTranslation, createTranslation, editTranslationBlock, exportTranslation, getTranslation, languageInfo, listTranslations, projectLanguages, setTranslationTitle, startMachineTranslation,
 } from '../services/translations.js';
 import { listTranslationRequests } from '../services/translationRequests.js';
+import { cancelChapterBatch, chapterBatchPreview, getChapterBatch, listChapterBatches, startChapterBatch } from '../services/chapterTranslationBatches.js';
 import { userOf } from './helpers.js';
 
 export function translationRoutes(app: FastifyInstance, _ctx: Ctx) {
   app.get('/languages', async (req) => (userOf(req.ctx, req), { ...languageInfo(), projectLanguages: await projectLanguages(req.ctx) }));
   // gewünschte Übersetzungen aus der Leseransicht, meistgewünschte zuerst (ADR-075)
   app.get<{ Querystring: { all?: string } }>('/translation-requests', async (req) => (userOf(req.ctx, req), listTranslationRequests(req.ctx, req.query.all === 'true')));
+  // Kapitel als Stapel übersetzen (ADR-083)
+  app.get<{ Querystring: { language?: string } }>('/translation-batches', async (req) => (userOf(req.ctx, req), listChapterBatches(req.ctx, req.query.language || undefined)));
+  app.get<{ Querystring: { language?: string } }>('/translation-batches/preview', async (req) => (userOf(req.ctx, req), chapterBatchPreview(req.ctx, req.query.language)));
+  app.post<{ Body: { language?: string } }>('/translation-batches', async (req, reply) => {
+    const b = await startChapterBatch(req.ctx, req.body ?? {}, userOf(req.ctx, req, 'edit'));
+    return reply.code(202).send(b);
+  });
+  app.get<{ Params: { batchId: string } }>('/translation-batches/:batchId', async (req) => (userOf(req.ctx, req), getChapterBatch(req.ctx, req.params.batchId)));
+  app.post<{ Params: { batchId: string } }>('/translation-batches/:batchId/cancel', async (req) => cancelChapterBatch(req.ctx, req.params.batchId, userOf(req.ctx, req, 'edit')));
   app.get<{ Querystring: { chapterId?: string } }>('/translations', async (req) => (userOf(req.ctx, req), listTranslations(req.ctx, req.query.chapterId)));
   app.post<{ Body: { chapterId?: string; language?: string } }>('/translations', async (req, reply) => {
     const user = userOf(req.ctx, req, 'edit');

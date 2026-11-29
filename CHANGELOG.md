@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.28.0 – Etappe 28 (29.11.2026)
+
+### Hinzugefügt
+- **Kapitel als Stapel übersetzen (ADR-083):** alle freigegebenen Kapitel ohne Übersetzung der aktuellen Fassung einer Sprache in einem Hintergrundauftrag anlegen und per KI vorübersetzen – mit Vorschau (fehlend/veraltet), Fortschritt, Abbruch und Ergebnis-Hinweis.
+- **FAQ-Sammelfreigabe (ADR-084):** aktuelle Entwürfe einer Sprache nebeneinander prüfen und ausgewählte in einem Schritt freigeben; Einträge mit Prüfbefund oder eigener letzter Bearbeitung bleiben gesperrt (Vier-Augen-Prinzip).
+- Migration `036_chapter_translation_batches.sql`; Tests T-211, T-212, E2E T-238 (axe); Anforderungen NFR-70, NFR-71.
+
+### Behoben
+- Kapitel-Stapel setzt nach einem Abbruch des Workers die eigene, halb übersetzte Übersetzung fort; Sammelfreigabe erst nach dem Laden der gewählten Sprache und in Teilen zu je 200 Einträgen (PR #30).
+- Druck: Kopf-/Fußzeile wird mit der Seite gerendert statt per Effekt in den Dokumentkopf geschrieben – sie hing sonst gelegentlich einen Stand hinter dem Deckblatt (z. B. ohne gewählte Rolle).
+
 ## 0.27.0 – Etappe 27 (06.11.2026)
 
 ### Hinzugefügt
