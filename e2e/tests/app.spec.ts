@@ -1627,7 +1627,7 @@ test('[T-234] Lesen in Englisch mit Rückfall-Hinweis und übersetztem Glossar; 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lesezeichen');
   await page.getByLabel('Lesezeichen filtern').fill('Packliste ändern');
   await page.getByRole('textbox', { name: 'Notiz zu „E2E Packliste ändern“' }).fill('Vor der Inventur prüfen');
-  await page.getByRole('button', { name: 'Notiz zu „E2E Packliste ändern“ speichern' }).click();
+  await page.getByRole('button', { name: 'Notiz speichern: „E2E Packliste ändern“' }).click();
   await expect(page.getByText('Notiz gespeichert.')).toBeVisible();
   await page.getByLabel('Lesezeichen filtern').fill('Inventur');
   await expect(page.getByRole('link', { name: 'E2E Packliste ändern' })).toBeVisible();
@@ -1747,7 +1747,7 @@ test('[T-236] Häufige Fragen übersetzen und freigeben, KI-Vorschlag; FAQ-Seite
   const entry = page.locator('details.faq-entry', { hasText: 'E2E Wie storniere ich eine Rechnung?' });
   await entry.locator('summary').click();
   const tr = entry.getByRole('region', { name: 'Übersetzungen zu „E2E Wie storniere ich eine Rechnung?“' });
-  await tr.getByRole('button', { name: 'Englisch bearbeiten' }).click();
+  await tr.getByRole('button', { name: 'Englisch übersetzen' }).click();
   await tr.getByLabel('Frage (Englisch)').fill('E2E How do I cancel an invoice?');
   await tr.getByLabel('Antwort (Englisch, Markdown)').fill('Open the invoice and click **Cancel**.');
   await tr.getByRole('button', { name: 'Speichern' }).click();
@@ -1896,5 +1896,64 @@ test('[T-238] Kapitel als Stapel übersetzen (Fortschritt, Ergebnis) und FAQ-Sam
   await expect(page.getByText(/Übersetzungen? \(Polnisch\) freigegeben/)).toBeVisible();
   await expect(approve.getByText('E2E Jak zaksięgować przesunięcie?')).toHaveCount(0);
   await expect(page.locator('details.faq-entry', { hasText: 'E2E Wie buche ich eine Umlagerung?' }).locator('summary')).toContainText('PL ✓');
+  expect(await axe()).toEqual([]);
+});
+
+test('[T-239] Kapitel-Sammelfreigabe mit Kommentar, Aufwandsvorschau der Stapelübersetzung, Übersetzungswunsch mit Termin', async ({ page, request }) => {
+  const { default: AxeBuilder } = await import('@axe-core/playwright');
+  const axe = async () => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+  const red = { 'X-User-Id': 'u-redaktion' };
+  expect((await request.patch('/api/v1/projects/p_default', { headers: { 'X-User-Id': 'u-admin' }, data: { languages: ['en', 'pl', 'nl'] } })).ok()).toBe(true);
+  const c = await (await request.post('/api/v1/chapter-assistant', { headers: red, data: {
+    title: 'E2E Wareneingang prüfen', purpose: 'Mit dieser Anleitung prüfen Sie einen Wareneingang.', steps: ['Öffnen Sie **Lager › Wareneingang**', 'Klicken Sie auf **Prüfen**'], result: 'Erledigt.',
+  } })).json();
+  expect((await request.post(`/api/v1/chapter-versions/${c.versionId}/submit`, { headers: red, data: {} })).ok()).toBe(true);
+  expect((await request.post(`/api/v1/chapter-versions/${c.versionId}/approve`, { headers: { 'X-User-Id': 'u-freigabe' }, data: { comment: 'ok' } })).ok()).toBe(true);
+  // zweites Kapitel ohne niederländische Übersetzung (für die Aufwandsvorschau)
+  const c2 = await (await request.post('/api/v1/chapter-assistant', { headers: red, data: {
+    title: 'E2E Wareneingang buchen', purpose: 'Mit dieser Anleitung buchen Sie einen Wareneingang.', steps: ['Öffnen Sie **Lager › Wareneingang**', 'Klicken Sie auf **Buchen**'], result: 'Erledigt.',
+  } })).json();
+  await request.post(`/api/v1/chapter-versions/${c2.versionId}/submit`, { headers: red, data: {} });
+  await request.post(`/api/v1/chapter-versions/${c2.versionId}/approve`, { headers: { 'X-User-Id': 'u-freigabe' }, data: { comment: 'ok' } });
+  // niederländische Übersetzung vollständig durch die Redaktion
+  const tr = await (await request.post('/api/v1/translations', { headers: red, data: { chapterId: c.chapterId, language: 'nl' } })).json();
+  const d = await (await request.get(`/api/v1/translations/${tr.id}`, { headers: red })).json();
+  for (const b of d.sections.flatMap((s: any) => s.blocks)) await request.patch(`/api/v1/translation-blocks/${b.id}`, { headers: red, data: { text: b.sourceText.replace(/^(\s*\d+[.)]\s+)?/gm, (m: string) => `${m}NL `) } });
+  await request.patch(`/api/v1/translations/${tr.id}`, { headers: red, data: { title: 'E2E Goederenontvangst controleren' } });
+
+  // Übersetzungen: Aufwandsvorschau und Sammelfreigabe (Administration)
+  await page.goto('/uebersetzungen?sprache=nl');
+  const batch = page.locator('.card', { hasText: 'Kapitel als Stapel übersetzen' });
+  await expect(batch.getByText(/Aufwand: \d+ Absätze und \d+ Titel · [\d.]+ Zeichen · ca\. [\d.]+ Token Eingabe/)).toBeVisible();
+  const approve = page.locator('.card', { hasText: 'Kapitelübersetzungen freigeben' });
+  await expect(approve.getByLabel('Sprache')).toHaveValue('nl');
+  const box = approve.getByRole('checkbox', { name: /E2E Goederenontvangst controleren/ });
+  await expect(box).toBeChecked();
+  const send = approve.getByRole('button', { name: /ausgewählte freigeben/ });
+  await expect(send).toBeDisabled(); // ohne Kommentar
+  await approve.getByLabel('Kommentar zur Freigabe').fill('Stichprobe geprüft');
+  expect(await axe()).toEqual([]);
+  await send.click();
+  // Ergebnis statt Hinweis prüfen: Liste leer, Übersetzung freigegeben
+  await expect(approve.getByText('✓ Keine Entwürfe in Niederländisch warten auf Freigabe.')).toBeVisible();
+  await page.getByLabel('Kapitel für Übersetzungen').selectOption({ label: 'E2E Wareneingang prüfen' });
+  await expect(page.getByRole('row', { name: /Niederländisch E2E Goederenontvangst controleren/ })).toContainText('freigegeben');
+
+  // Leseransicht auf Englisch: Wunsch mit Termin
+  const due = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/lesen/${c.chapterId}?lang=en`);
+  const article = page.getByRole('article', { name: 'E2E Wareneingang prüfen' });
+  await article.getByRole('button', { name: 'Request translation' }).click();
+  await article.getByLabel('Needed by (optional)').fill(due);
+  expect(await axe()).toEqual([]);
+  await article.getByRole('button', { name: 'Send request' }).click();
+  await expect(article.getByText('✓ Translation requested – the editorial team has been notified.')).toBeVisible();
+  // Redaktion: Termin in der Liste, Wünsche mit Termin oben
+  await page.goto('/uebersetzungen');
+  const wishes = page.locator('.card', { hasText: 'Gewünschte Übersetzungen' });
+  const row = wishes.getByRole('row', { name: /E2E Wareneingang prüfen/ });
+  await expect(row).toContainText(new Date(`${due}T00:00:00`).toLocaleDateString('de-DE'));
+  await expect(wishes.getByRole('row').nth(1)).toContainText('E2E Wareneingang prüfen');
   expect(await axe()).toEqual([]);
 });

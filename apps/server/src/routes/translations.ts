@@ -5,7 +5,9 @@ import {
   approveTranslation, createTranslation, editTranslationBlock, exportTranslation, getTranslation, languageInfo, listTranslations, projectLanguages, setTranslationTitle, startMachineTranslation,
 } from '../services/translations.js';
 import { listTranslationRequests } from '../services/translationRequests.js';
-import { cancelChapterBatch, chapterBatchPreview, getChapterBatch, listChapterBatches, startChapterBatch } from '../services/chapterTranslationBatches.js';
+import {
+  approvableTranslations, approveTranslations, cancelChapterBatch, chapterBatchPreview, getChapterBatch, listChapterBatches, startChapterBatch,
+} from '../services/chapterTranslationBatches.js';
 import { userOf } from './helpers.js';
 
 export function translationRoutes(app: FastifyInstance, _ctx: Ctx) {
@@ -21,6 +23,9 @@ export function translationRoutes(app: FastifyInstance, _ctx: Ctx) {
   });
   app.get<{ Params: { batchId: string } }>('/translation-batches/:batchId', async (req) => (userOf(req.ctx, req), getChapterBatch(req.ctx, req.params.batchId)));
   app.post<{ Params: { batchId: string } }>('/translation-batches/:batchId/cancel', async (req) => cancelChapterBatch(req.ctx, req.params.batchId, userOf(req.ctx, req, 'edit')));
+  // Sammelfreigabe je Sprache (ADR-085)
+  app.get<{ Querystring: { language?: string } }>('/translations/approvable', async (req) => approvableTranslations(req.ctx, req.query.language, userOf(req.ctx, req, 'approve')));
+  app.post<{ Body: any }>('/translations/approve', async (req) => approveTranslations(req.ctx, req.body ?? {}, userOf(req.ctx, req, 'approve')));
   app.get<{ Querystring: { chapterId?: string } }>('/translations', async (req) => (userOf(req.ctx, req), listTranslations(req.ctx, req.query.chapterId)));
   app.post<{ Body: { chapterId?: string; language?: string } }>('/translations', async (req, reply) => {
     const user = userOf(req.ctx, req, 'edit');

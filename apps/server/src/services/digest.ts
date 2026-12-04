@@ -86,7 +86,8 @@ export async function buildDigest(ctx: Ctx, userId: string, date = new Date(), s
   if (tasks.length) lines.push(`${tasks.length} offene Aufgabe${tasks.length === 1 ? '' : 'n'} für Sie${overdue ? `, davon ${overdue} überfällig` : ''}`);
   if (weak.length) lines.push(`Anleitungs-Check mit Pflichtpunkten offen: ${weak.map((c) => `${c.title} (${c.score})`).join(', ')}`);
   const wishes = requests.reduce((n, r) => n + r.count, 0);
-  if (requests.length) lines.push(`${wishes === 1 ? '1 Übersetzungswunsch' : `${wishes} Übersetzungswünsche`} offen (${requests.slice(0, 3).map((r) => `${r.title} – ${r.languageName}: ${r.count}`).join(', ')})`);
+  const overdueWishes = requests.filter((r) => r.overdue).length;
+  if (requests.length) lines.push(`${wishes === 1 ? '1 Übersetzungswunsch' : `${wishes} Übersetzungswünsche`} offen${overdueWishes ? `, ${overdueWishes} mit überschrittenem Termin` : ''} (${requests.slice(0, 3).map((r) => `${r.title} – ${r.languageName}: ${r.count}`).join(', ')})`);
   const outdated = outdatedChapters.length + outdatedFaq;
   if (outdated) {
     const parts = [outdatedChapters.length && `${outdatedChapters.length} Kapitel`, outdatedFaq && `${outdatedFaq} häufige Frage${outdatedFaq === 1 ? '' : 'n'}`].filter(Boolean);
@@ -95,7 +96,8 @@ export async function buildDigest(ctx: Ctx, userId: string, date = new Date(), s
   return {
     week: isoWeek(date), openFeedback, feedbackByChapter: fb.slice(0, 5).map((r) => ({ chapterId: r.chapter_id as string, title: (r.title as string) ?? r.chapter_id, open: Number(r.n) })),
     tasks: tasks.length, overdueTasks: overdue,
-    translationRequests: requests.slice(0, 5).map((r) => ({ chapterId: r.chapterId, title: r.title, language: r.language, languageName: r.languageName, count: r.count, state: r.state })),
+    translationRequests: requests.slice(0, 5).map((r) => ({ chapterId: r.chapterId, title: r.title, language: r.language, languageName: r.languageName, count: r.count, state: r.state, neededBy: r.neededBy, overdue: r.overdue })),
+    overdueTranslationRequests: overdueWishes,
     openTranslationRequests: wishes, outdatedChapterTranslations: outdatedChapters.slice(0, 10), outdatedFaqTranslations: outdatedFaq, weakChapters: weak.map((c) => ({ chapterId: c.chapterId, title: c.title, score: c.score, versionId: c.versionId })),
     empty: !lines.length, text: lines.length ? `Wochenübersicht ${isoWeek(date)}: ${lines.join(' · ')}.` : null,
   };

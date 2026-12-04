@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, del, mediaUrl, patch, post, put } from '../api';
 import { Card, Empty, ErrorBox, Md, Page, errorText, useApp, useLoad } from '../components/ui';
 import { createRenditionFor } from '../images';
+import { EstimateLine } from '../components/EstimateLine';
 
 function useCanEdit() {
   const me = useLoad<any>('/me');
@@ -305,7 +306,7 @@ export function FaqPage() {
   return (
     <Page title="FAQ" subtitle="Häufige Fragen je Rolle und Sparte – mit Vorschlägen aus dem Handbuch-Assistenten" actions={canEdit && <button className="btn primary" onClick={() => setForm(emptyFaq())}>Frage hinzufügen</button>}>
       {canEdit && <MasterDataImport kind="faq" onDone={() => (list.reload(), sugg.reload())} />}
-      {canEdit && (trans.data?.languages.length ?? 0) > 0 && <FaqBatchCard languages={trans.data!.languages} entries={trans.data!.entries} onChanged={() => (trans.reload(), setRev((r) => r + 1))} />}
+      {canEdit && (trans.data?.languages.length ?? 0) > 0 && <FaqBatchCard languages={trans.data!.languages} entries={trans.data!.entries} rev={rev} onChanged={() => (trans.reload(), setRev((r) => r + 1))} />}
       {canApprove && (trans.data?.languages.length ?? 0) > 0 && <FaqApproveCard languages={trans.data!.languages} rev={rev} onChanged={() => (trans.reload(), setRev((r) => r + 1))} />}
       {form && (
         <Card title={form.id ? 'FAQ-Eintrag bearbeiten' : 'Neuer FAQ-Eintrag'}>
@@ -467,12 +468,13 @@ const LANG_DE: Record<string, string> = { en: 'Englisch', fr: 'Französisch', es
  * KI-Stapelübersetzung (ADR-079): alle fehlenden und veralteten FAQ einer Sprache in einem Schritt als Entwurf übersetzen.
  * Fortschritt mit Abbruch; danach wie gewohnt prüfen und (durch eine andere Person) freigeben.
  */
-function FaqBatchCard({ languages, entries, onChanged }: { languages: string[]; entries: Record<string, Record<string, string>>; onChanged: () => void }) {
+function FaqBatchCard({ languages, entries, rev, onChanged }: { languages: string[]; entries: Record<string, Record<string, string>>; rev: number; onChanged: () => void }) {
   const { notify } = useApp();
   const [params] = useSearchParams();
   const [lang, setLang] = useState(() => (languages.includes(params.get('sprache') ?? '') ? params.get('sprache')! : languages[0]));
   const llm = useLoad<any>('/llm/status');
   const batches = useLoad<any[]>(`/faq/translation-batches?language=${lang}`, [lang]);
+  const preview = useLoad<any>(`/faq/translation-batches/preview?language=${lang}`, [lang, rev]);
   const last = batches.data?.[0];
   const running = !!last && ['queued', 'processing'].includes(last.status);
   useEffect(() => {
@@ -522,6 +524,9 @@ function FaqBatchCard({ languages, entries, onChanged }: { languages: string[]; 
             ? <button className="btn primary" disabled={running} onClick={() => void start()}>{running ? 'KI übersetzt …' : `✨ ${missing + outdated} fehlende und veraltete mit KI übersetzen`}</button>
             : <span className="small">✓ Alle Fragen liegen in {name} aktuell vor (als Entwurf oder freigegeben).</span>}
         </div>
+      )}
+      {llm.data?.enabled && !running && (preview.data?.eligible ?? 0) > 0 && (
+        <EstimateLine estimate={preview.data.estimate} unit={`${preview.data.eligible} Fragen mit Antwort${preview.data.privacy ? ` (${preview.data.privacy} wegen personenbezogener Daten ausgenommen)` : ''}`} />
       )}
       {last && (
         <div className="batch-status" role="status" aria-label={`Stand der KI-Übersetzung ${name}`}>
@@ -664,7 +669,7 @@ function FaqTranslations({ faqId, question, canEdit, rev, onChanged }: { faqId: 
             {t.issues.length > 0 && <span className="small sev-text"> · Prüfbefund: {t.issues.map((i: string) => ISSUE_LABEL[i] ?? i).join(', ')}</span>}
             {t.question && <div className="small" lang={t.language}><em>{t.question}</em></div>}
             <span className="row-actions">
-              {canEdit && <button className="btn small" aria-label={`${t.languageName} bearbeiten`} onClick={() => setEdit({ language: t.language, question: t.question ?? '', answer: t.answer ?? '' })}>{t.status === 'missing' ? 'Übersetzen' : 'Bearbeiten'}</button>}
+              {canEdit && <button className="btn small" aria-label={`${t.languageName} ${t.status === 'missing' ? 'übersetzen' : 'bearbeiten'}`} onClick={() => setEdit({ language: t.language, question: t.question ?? '', answer: t.answer ?? '' })}>{t.status === 'missing' ? 'Übersetzen' : 'Bearbeiten'}</button>}
               {canEdit && <button className="btn small" aria-label={`${t.languageName}: KI-Vorschlag`} onClick={() => run(() => post(`/faq/${faqId}/translations/${t.language}/machine`, {}), `KI-Vorschlag ${t.languageName} erstellt – bitte prüfen und freigeben.`)}>✨ KI-Vorschlag</button>}
               {canApprove && t.status === 'draft' && !t.outdated && (() => {
                 // Freigabe nur ohne Prüfbefunde und durch eine andere Person als die zuletzt bearbeitende (Vier-Augen-Prinzip, ADR-077)

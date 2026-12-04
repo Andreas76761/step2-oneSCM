@@ -18,7 +18,7 @@ import { loadMedia } from './media.js';
 import { preserveImages } from '../domain/media.js';
 
 /** Übersetzt werden Absätze mit Text; Lückenhinweise und erzeugte Statusangaben nicht */
-const TRANSLATABLE = ['paragraph', 'list', 'note', 'tip', 'warning', 'table', 'xref'];
+export const TRANSLATABLE = ['paragraph', 'list', 'note', 'tip', 'warning', 'table', 'xref'];
 
 export async function projectLanguages(ctx: Ctx): Promise<string[]> {
   return parseJson<string[]>((await ctx.db.get('SELECT languages FROM projects WHERE id = ?', ctx.projectId))?.languages, []);

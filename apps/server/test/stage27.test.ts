@@ -33,7 +33,7 @@ describe('Etappe 27', () => {
       expect((await call('POST', '/faq/translation-batches', { language: 'en' }, 'u-leser')).status).toBe(403);
       expect((await call('POST', '/faq/translation-batches', {}, 'u-redaktion')).status).toBe(400);
       expect((await call('POST', '/faq/translation-batches', { language: 'xx' }, 'u-redaktion')).status).toBe(400);
-      expect((await call('GET', '/faq/translation-batches/preview?language=en', undefined, 'u-redaktion')).json).toEqual({ language: 'en', pending: 2, privacy: 0, eligible: 2 });
+      expect((await call('GET', '/faq/translation-batches/preview?language=en', undefined, 'u-redaktion')).json).toMatchObject({ language: 'en', pending: 2, privacy: 0, eligible: 2 });
       // Start: 202, im Hintergrund; danach Entwürfe (KI) für f2 und f3, Freigabe von f1 unverändert
       const started = await call('POST', '/faq/translation-batches', { language: 'en' }, 'u-redaktion');
       expect(started.status).toBe(202);
@@ -64,7 +64,7 @@ describe('Etappe 27', () => {
       const llm = built.ctx.llm as any;
       Object.defineProperty(llm, 'external', { value: true, configurable: true });
       try {
-        expect((await call('GET', '/faq/translation-batches/preview?language=fr', undefined, 'u-redaktion')).json).toEqual({ language: 'fr', pending: 3, privacy: 1, eligible: 2 });
+        expect((await call('GET', '/faq/translation-batches/preview?language=fr', undefined, 'u-redaktion')).json).toMatchObject({ language: 'fr', pending: 3, privacy: 1, eligible: 2 });
         const fr = (await call('POST', '/faq/translation-batches', { language: 'fr' }, 'u-redaktion')).json;
         expect(fr.total).toBe(2);
         await built.ctx.jobs.idle();
@@ -105,7 +105,7 @@ describe('Etappe 27', () => {
       const list = (await call('GET', '/translation-requests')).json;
       expect(list.find((r: any) => r.chapterId === a.chapterId)).toMatchObject({ language: 'pl', count: 2, reasons: [{ text: 'Schulung im Oktober', requestedAt: expect.any(String) }] });
       expect(JSON.stringify(list)).not.toContain('u-leser');
-      expect((await call('GET', '/reader/me', undefined, 'u-leser')).json.translationRequests).toEqual([{ chapterId: a.chapterId, language: 'pl', reason: 'Schulung im Oktober' }]);
+      expect((await call('GET', '/reader/me', undefined, 'u-leser')).json.translationRequests).toEqual([{ chapterId: a.chapterId, language: 'pl', reason: 'Schulung im Oktober', neededBy: null }]);
       // Wochenübersicht: Übersetzungswünsche
       let p = (await call('GET', '/digest/preview', undefined, 'u-redaktion')).json;
       expect(p).toMatchObject({ empty: false, openTranslationRequests: 3, outdatedFaqTranslations: 0, outdatedChapterTranslations: [] });

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: oneSCM Handbook Studio API
-  version: 0.28.0
+  version: 0.29.0
   description: |
     Revisionssichere Erstellung rollen- und spartenspezifischer Benutzerhandbücher aus Markdown-Quellen.
     Jede Operation referenziert über `x-requirements` die zugehörigen User Stories (US-020).
@@ -3351,16 +3351,45 @@ paths:
       operationId: requestTranslation
       summary: 'Übersetzung eines Kapitels wünschen – je Person, Kapitel und Sprache einmal, optional mit Begründung (ein erneuter Wunsch ersetzt sie); erster Wunsch benachrichtigt die Redaktion (ADR-075, ADR-080)'
       tags: [Kapitel]
-      x-requirements: [NFR-62, NFR-67]
+      x-requirements: [NFR-62, NFR-67, NFR-73]
       x-extension: true
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [chapterId, language], properties: { chapterId: { type: string }, language: { type: string, description: 'Projektsprache' }, reason: { type: string, maxLength: 300, description: 'Begründung (optional, Leerraum zusammengefasst, auf 300 Zeichen gekürzt)' } } } } }
+        content: { application/json: { schema: { type: object, required: [chapterId, language], properties: { chapterId: { type: string }, language: { type: string, description: 'Projektsprache' }, reason: { type: string, maxLength: 300, description: 'Begründung (optional, Leerraum zusammengefasst, auf 300 Zeichen gekürzt)' }, neededBy: { type: string, format: date, description: 'Benötigt bis (optional, frühestens heute, höchstens zwei Jahre im Voraus, ADR-086)' } } } } }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ chapterId, language, requested: true, count, state: missing | outdated | in_progress, reason }' }
+        '200': { description: '{ chapterId, language, requested: true, count, state: missing | outdated | in_progress, reason, neededBy }' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /translations/approvable:
+    get:
+      operationId: approvableTranslations
+      summary: 'Entwürfe der aktuellen Fassung einer Sprache zur Sammelfreigabe mit Grund, falls die angemeldete Person nicht im Stapel freigeben darf (Berechtigung approve, ADR-085)'
+      tags: [Kapitel]
+      x-requirements: [NFR-72]
+      x-extension: true
+      parameters:
+        - { name: language, in: query, required: true, schema: { type: string } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '[{ translationId, chapterId, sourceTitle, title, blocks, translated, flagged, jobStatus, blocked: null | incomplete | issues | no_title | own_edit }]' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /translations/approve:
+    post:
+      operationId: approveTranslations
+      summary: 'Mehrere Kapitelübersetzungen einer Sprache mit einem Kommentar freigeben – Regeln der Einzelfreigabe plus Vier-Augen-Prinzip; nicht freigebbare mit Begründung (Berechtigung approve, ADR-085)'
+      tags: [Kapitel]
+      x-requirements: [NFR-72]
+      x-extension: true
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [language, translationIds, comment], properties: { language: { type: string }, translationIds: { type: array, minItems: 1, maxItems: 200, items: { type: string } }, comment: { type: string } } } } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ language, approved: [translationId], skipped: [{ translationId, detail }] }' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /translation-batches:
     get:
       operationId: listChapterTranslationBatches
@@ -3392,15 +3421,15 @@ paths:
   /translation-batches/preview:
     get:
       operationId: previewChapterTranslationBatch
-      summary: 'Welche Kapitel ein Auftrag übersetzen würde – fehlend oder mit veralteter Übersetzung (ADR-083)'
+      summary: 'Welche Kapitel ein Auftrag übersetzen würde – fehlend oder mit veralteter Übersetzung – und geschätzter Aufwand (ADR-083, ADR-087)'
       tags: [Kapitel]
-      x-requirements: [NFR-70]
+      x-requirements: [NFR-70, NFR-74]
       x-extension: true
       parameters:
         - { name: language, in: query, required: true, schema: { type: string } }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ language, pending, missing, outdated, chapters: [{ chapterId, title, outdated }] }' }
+        '200': { description: '{ language, pending, missing, outdated, blocks, estimate: { calls, characters, inputTokens, outputTokens, estimatedCost, currency } (Schätzung, ADR-087), chapters: [{ chapterId, title, outdated }] }' }
         '400': { $ref: '#/components/responses/Problem' }
   /translation-batches/{batchId}:
     get:
@@ -3430,15 +3459,15 @@ paths:
   /translation-requests:
     get:
       operationId: listTranslationRequests
-      summary: 'Gewünschte Übersetzungen je Kapitel und Sprache, meistgewünschte zuerst, mit Begründungen ohne Namen; erledigte nur mit all=true (ADR-075, ADR-080)'
+      summary: 'Gewünschte Übersetzungen je Kapitel und Sprache – mit Termin zuerst, sonst meistgewünschte –, mit Begründungen ohne Namen; erledigte nur mit all=true (ADR-075, ADR-080, ADR-086)'
       tags: [Kapitel]
-      x-requirements: [NFR-62, NFR-67]
+      x-requirements: [NFR-62, NFR-67, NFR-73]
       x-extension: true
       parameters:
         - { name: all, in: query, schema: { type: boolean, default: false } }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '[{ chapterId, title, language, languageName, count, firstRequestedAt, lastRequestedAt, state: missing | outdated | in_progress | done, reasons: [{ text, requestedAt }] }]' }
+        '200': { description: '[{ chapterId, title, language, languageName, count, firstRequestedAt, lastRequestedAt, state: missing | outdated | in_progress | done, reasons: [{ text, requestedAt }], neededBy, overdue }] – Wünsche mit Termin zuerst (ADR-086)' }
   /reader/visits:
     post:
       operationId: recordReaderVisit
@@ -3555,7 +3584,7 @@ paths:
       x-extension: true
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ week, openFeedback, feedbackByChapter, tasks, overdueTasks, weakChapters, translationRequests: [{ chapterId, title, language, languageName, count, state }], openTranslationRequests, outdatedChapterTranslations: [{ chapterId, title, language }], outdatedFaqTranslations, empty, text }' }
+        '200': { description: '{ week, openFeedback, feedbackByChapter, tasks, overdueTasks, weakChapters, translationRequests: [{ chapterId, title, language, languageName, count, state, neededBy, overdue }], openTranslationRequests, overdueTranslationRequests, outdatedChapterTranslations: [{ chapterId, title, language }], outdatedFaqTranslations, empty, text }' }
   /digest/send:
     post:
       operationId: sendDigest
@@ -3744,15 +3773,15 @@ paths:
   /faq/translation-batches/preview:
     get:
       operationId: previewFaqTranslationBatch
-      summary: 'Wie viele FAQ ein Auftrag übersetzen würde (fehlend oder veraltet) und wie viele wegen Datenschutz ausfallen (Berechtigung edit, ADR-079)'
+      summary: 'Wie viele FAQ ein Auftrag übersetzen würde (fehlend oder veraltet), wie viele wegen Datenschutz ausfallen, und geschätzter Aufwand (Berechtigung edit, ADR-079, ADR-087)'
       tags: [Stammdaten]
-      x-requirements: [NFR-66]
+      x-requirements: [NFR-66, NFR-74]
       x-extension: true
       parameters:
         - { name: language, in: query, required: true, schema: { type: string } }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ language, pending, privacy, eligible }' }
+        '200': { description: '{ language, pending, privacy, eligible, estimate: { calls, characters, inputTokens, outputTokens, estimatedCost, currency } (Schätzung, ADR-087) }' }
         '400': { $ref: '#/components/responses/Problem' }
   /faq/translation-batches/{batchId}:
     get:

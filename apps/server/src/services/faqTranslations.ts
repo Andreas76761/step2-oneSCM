@@ -7,6 +7,7 @@ import { detectPrivacy } from '../domain/privacy.js';
 import { buildTranslatePrompt, checkTranslation, LANGUAGES, parseTranslateResponse, splitSentences, TRANSLATION_ISSUE_LABELS, type TranslationIssue } from '../domain/translate.js';
 import { badRequest, conflict, notFound, Problem } from '../problem.js';
 import { projectNotice } from './collaboration.js';
+import { estimateLlm } from './llmEstimate.js';
 
 /** Fingerabdruck der deutschen Quelle: ändert sich Frage oder Antwort, ist die Übersetzung veraltet */
 export const faqHash = (question: string, answer: string) => createHash('sha256').update(`${question}\u0000${answer}`).digest('hex').slice(0, 32);
@@ -169,8 +170,11 @@ async function pendingSources(ctx: Ctx, lang: string) {
 export async function faqBatchPreview(ctx: Ctx, lang: string) {
   await targetLanguage(ctx, lang);
   const pending = await pendingSources(ctx, lang);
-  const privacy = ctx.llm?.external ? pending.filter(hasPrivacy).length : 0;
-  return { language: lang, pending: pending.length, privacy, eligible: pending.length - privacy };
+  const excluded = ctx.llm?.external ? pending.filter(hasPrivacy) : [];
+  const eligible = pending.filter((s) => !excluded.includes(s));
+  // Aufwand (ADR-087): je Eintrag zwei KI-Aufrufe (Frage, Antwort)
+  const characters = eligible.reduce((n, s) => n + String(s.question).length + String(s.answer).length, 0);
+  return { language: lang, pending: pending.length, privacy: excluded.length, eligible: eligible.length, estimate: estimateLlm(eligible.length * 2, characters) };
 }
 
 export async function startFaqBatch(ctx: Ctx, input: { language?: unknown }, user: User) {

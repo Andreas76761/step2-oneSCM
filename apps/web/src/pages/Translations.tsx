@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { download, patch, post } from '../api';
 import { Card, Empty, ErrorBox, Md, Page, Status, errorText, useApp, useLoad } from '../components/ui';
+import { EstimateLine } from '../components/EstimateLine';
 
 /** Mehrsprachigkeit (ADR-020): Übersetzungen freigegebener Kapitel je Zielsprache */
 export function TranslationsPage() {
@@ -24,6 +25,8 @@ export function TranslationsPage() {
   const current = (list.data ?? []).filter((t) => !t.outdated);
   // Übersetzungswünsche aus der Leseransicht (ADR-075)
   const requests = useLoad<any[]>('/translation-requests');
+  // nach Stapelübersetzung oder Einzelfreigabe die Prüfliste der Sammelfreigabe neu laden
+  const [rev, setRev] = useState(0);
   const create = async (language: string, forChapter = chapterId) => {
     try {
       const t = await post<any>('/translations', { chapterId: forChapter, language });
@@ -41,9 +44,9 @@ export function TranslationsPage() {
       {!projectLangs.length && <div className="alert">Für dieses Projekt sind keine Zielsprachen festgelegt. Die Administration legt sie unter <Link to="/projekte">Projekte</Link> fest.</div>}
       {!!requests.data?.length && (
         <Card title={`Gewünschte Übersetzungen (${requests.data.length})`}>
-          <p className="small muted">Leserinnen und Leser haben diese Kapitel in der Leseransicht angefordert – meistgewünschte zuerst, mit ihren Begründungen (ohne Namen). Erledigt ist ein Wunsch, sobald die Übersetzung der aktuellen Fassung freigegeben ist.</p>
+          <p className="small muted">Leserinnen und Leser haben diese Kapitel in der Leseransicht angefordert – Wünsche mit Termin zuerst (überfällige hervorgehoben), danach die meistgewünschten – mit Begründungen (ohne Namen). Erledigt ist ein Wunsch, sobald die Übersetzung der aktuellen Fassung freigegeben ist.</p>
           <table className="table request-list">
-            <thead><tr><th>Kapitel</th><th>Sprache</th><th>Wünsche</th><th>Stand</th><th>Zuletzt</th><th /></tr></thead>
+            <thead><tr><th>Kapitel</th><th>Sprache</th><th>Wünsche</th><th>Benötigt bis</th><th>Stand</th><th>Zuletzt</th><th /></tr></thead>
             <tbody>
               {requests.data.map((r) => (
                 <tr key={`${r.chapterId}.${r.language}`}>
@@ -57,6 +60,7 @@ export function TranslationsPage() {
                   </td>
                   <td>{r.languageName}</td>
                   <td className="count">{r.count}</td>
+                  <td className="small">{r.neededBy ? <>{new Date(`${r.neededBy}T00:00:00`).toLocaleDateString('de-DE')}{r.overdue && <> <span className="tag st-needs_regeneration">überfällig</span></>}</> : <span className="muted">–</span>}</td>
                   <td>{r.state === 'in_progress' ? <span className="tag">in Arbeit</span> : r.state === 'outdated' ? <span className="tag st-needs_regeneration">veraltet</span> : <span className="tag">fehlt</span>}</td>
                   <td className="small">{new Date(r.lastRequestedAt).toLocaleDateString('de-DE')}</td>
                   <td>
@@ -70,7 +74,8 @@ export function TranslationsPage() {
           </table>
         </Card>
       )}
-      {canEdit && projectLangs.length > 0 && <ChapterBatchCard languages={projectLangs} name={name} llm={llm.data} onChanged={() => (chapters.reload(), list.reload(), requests.reload())} />}
+      {perms.some((p) => p === 'approve' || p === 'admin') && projectLangs.length > 0 && <ChapterApproveCard languages={projectLangs} name={name} rev={rev} onChanged={() => (list.reload(), chapters.reload(), requests.reload())} />}
+      {canEdit && projectLangs.length > 0 && <ChapterBatchCard languages={projectLangs} name={name} llm={llm.data} onChanged={() => (chapters.reload(), list.reload(), requests.reload(), setRev((r) => r + 1))} />}
       <Card title="Kapitel">
         {!approved.length ? <Empty>Noch kein Kapitel freigegeben – übersetzt werden nur freigegebene Versionen.</Empty> : (
           <div className="filters">
@@ -101,7 +106,7 @@ export function TranslationsPage() {
           </table>
         )}
       </Card>
-      {openId && <TranslationEditor id={openId} canEdit={canEdit} canApprove={perms.includes('approve') || perms.includes('admin')} llm={llm.data} issueLabels={langs.data?.issueLabels ?? {}} onChanged={() => list.reload()} />}
+      {openId && <TranslationEditor id={openId} canEdit={canEdit} canApprove={perms.includes('approve') || perms.includes('admin')} llm={llm.data} issueLabels={langs.data?.issueLabels ?? {}} onChanged={() => (list.reload(), setRev((r) => r + 1))} />}
     </Page>
   );
 }
@@ -155,6 +160,7 @@ function ChapterBatchCard({ languages, name, llm, onChanged }: { languages: stri
         </label>
         {p && <span className="small" aria-live="polite">{p.missing} Kapitel ohne Übersetzung · {p.outdated} mit veralteter Übersetzung</span>}
       </div>
+      {p && p.pending > 0 && !running && <EstimateLine estimate={p.estimate} unit={`${p.blocks} Absätze und ${p.pending} Titel`} />}
       {!llm?.enabled ? <p className="small muted">Der KI-Dienst ist nicht eingerichtet – Kapitel werden einzeln über „+ Sprache“ angelegt und von Hand übersetzt.</p> : (
         <div className="row-actions">
           {running || (p?.pending ?? 0) > 0
@@ -184,6 +190,91 @@ function ChapterBatchCard({ languages, name, llm, onChanged }: { languages: stri
               {last.error && <span className="sev-text"> {last.error}</span>}
             </span>
           )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const APPROVE_BLOCKED: Record<string, string> = {
+  incomplete: 'noch nicht alle Absätze übersetzt', issues: 'erst die Prüfbefunde beheben', no_title: 'Kapiteltitel fehlt',
+  own_edit: 'von Ihnen angelegt oder bearbeitet – Freigabe durch eine andere Person (Vier-Augen-Prinzip)',
+};
+
+/**
+ * Sammelfreigabe (ADR-085): vollständig übersetzte Entwürfe der aktuellen Fassung einer Sprache auswählen und mit einem
+ * Kommentar in einem Schritt freigeben. Gesperrte Einträge nennen den Grund.
+ */
+function ChapterApproveCard({ languages, name, rev, onChanged }: { languages: string[]; name: (code: string) => string; rev: number; onChanged: () => void }) {
+  const { notify } = useApp();
+  const [params] = useSearchParams();
+  const [lang, setLang] = useState(() => (languages.includes(params.get('sprache') ?? '') ? params.get('sprache')! : languages[0]));
+  const list = useLoad<any[]>(`/translations/approvable?language=${lang}`, [lang, rev]);
+  // Sprache der angezeigten Liste: beim Wechsel erst freigeben, wenn die neue Liste da ist
+  const [shownLang, setShownLang] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!list.data) return;
+    setShownLang(lang);
+    setPicked(list.data.filter((t) => !t.blocked).map((t) => t.translationId));
+  }, [list.data]);
+  const fresh = shownLang === lang && !list.loading && !list.error;
+  const items = fresh ? list.data ?? [] : [];
+  const ready = items.filter((t) => !t.blocked);
+  const approve = async () => {
+    setBusy(true);
+    const approved: string[] = [];
+    const skipped: { detail: string }[] = [];
+    try {
+      for (let i = 0; i < picked.length; i += 200) {
+        const r = await post<any>('/translations/approve', { language: lang, translationIds: picked.slice(i, i + 200), comment });
+        approved.push(...r.approved);
+        skipped.push(...r.skipped);
+      }
+      notify(`${approved.length} Kapitelübersetzung${approved.length === 1 ? '' : 'en'} (${name(lang)}) freigegeben.${skipped.length ? ` ${skipped.length} nicht freigegeben: ${skipped[0].detail}` : ''}`, skipped.length ? 'error' : undefined);
+      if (approved.length) setComment('');
+    } catch (e) {
+      notify(`${approved.length ? `${approved.length} freigegeben, dann: ` : ''}${errorText(e)}`, 'error');
+    } finally {
+      setBusy(false);
+      list.reload();
+      onChanged();
+    }
+  };
+  return (
+    <Card title="Kapitelübersetzungen freigeben">
+      <div className="filters">
+        <label className="inline">Sprache
+          <select value={lang} onChange={(e) => (setPicked([]), setLang(e.target.value))}>{languages.map((l) => <option key={l} value={l}>{name(l)}</option>)}</select>
+        </label>
+        <span className="small" aria-live="polite">{fresh ? (items.length ? `${items.length} Entwürfe · ${ready.length} von Ihnen freigebbar` : `✓ Keine Entwürfe in ${name(lang)} warten auf Freigabe.`) : 'Lade …'}</span>
+      </div>
+      <ErrorBox error={list.error} />
+      {items.length > 0 && (
+        <ul className="plain approve-list">
+          {items.map((t) => (
+            <li key={t.translationId}>
+              <label className="approve-item">
+                <input type="checkbox" disabled={!!t.blocked} checked={picked.includes(t.translationId)}
+                  onChange={(e) => setPicked(e.target.checked ? [...picked, t.translationId] : picked.filter((x) => x !== t.translationId))}
+                  aria-describedby={t.blocked ? `cblk-${t.translationId}` : undefined} />
+                <span>
+                  <span className="small muted">{t.sourceTitle}</span><br />
+                  <strong lang={lang}>{t.title ?? '–'}</strong> <span className="small muted">· {t.translated} / {t.blocks} Absätze</span>
+                </span>
+              </label>
+              {t.blocked && <span id={`cblk-${t.translationId}`} className="small muted">{APPROVE_BLOCKED[t.blocked]}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ready.length > 0 && (
+        <div className="form-row">
+          <label>Kommentar zur Freigabe <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="z. B. Stichprobe geprüft" /></label>
+          <button className="btn small" onClick={() => setPicked(picked.length === ready.length ? [] : ready.map((t) => t.translationId))}>{picked.length === ready.length ? 'Auswahl aufheben' : 'Alle auswählen'}</button>
+          <button className="btn primary" disabled={busy || !fresh || !picked.length || !comment.trim()} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
         </div>
       )}
     </Card>

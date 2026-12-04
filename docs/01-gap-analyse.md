@@ -161,6 +161,17 @@ Umfang vom Auftraggeber am 24.09.2026 festgelegt: einklappbare Navigation mit St
 | Stammdaten (NFR-19) | ✅ Gliederungen je Variante mit Versionen, Upload/Export; Abkürzungen, Glossar, Bildverzeichnis, FAQ, Planung ([ADR-032](adr/ADR-032-stammdaten-gliederungen.md)) |
 | Draft Manual (NFR-20) | ✅ Zuordnung automatisch/manuell, Kennzeichnung Dopplung/Lücke/Widerspruch/Warnung, Export ([ADR-033](adr/ADR-033-draft-manual.md)) |
 
+## 1.31 Stand nach Etappe 29 (04.12.2026)
+
+Umfang vom Auftraggeber am 04.12.2026 festgelegt: Kapitel-Sammelfreigabe, Wunsch mit Dringlichkeit, Playwright aktualisieren, Aufwandsvorschau KI.
+
+| Punkt | Ergebnis |
+|---|---|
+| Kapitel-Sammelfreigabe (NFR-72) | ✅ Prüfliste je Sprache, Freigabe mit Kommentar und Vier-Augen-Prinzip ([ADR-085](adr/ADR-085-kapitel-sammelfreigabe.md)) |
+| Wunsch mit Termin (NFR-73) | ✅ „benötigt bis“, Sortierung, überfällig, Wochenübersicht ([ADR-086](adr/ADR-086-wunsch-mit-termin.md)) |
+| Aufwandsvorschau KI (NFR-74) | ✅ Umfang, Token, Kosten bei Preisangaben ([ADR-087](adr/ADR-087-aufwandsvorschau.md)) |
+| Playwright aktualisieren (NFR-75) | ✅ 1.65.2, axe 4.14, CI auf `ubuntu-latest` ([ADR-088](adr/ADR-088-playwright-1-65.md)) |
+
 ## 1.30 Stand nach Etappe 28 (29.11.2026)
 
 Umfang vom Auftraggeber am 29.11.2026 festgelegt: FAQ-Sammelfreigabe, Kapitel als Stapel übersetzen.

@@ -178,15 +178,17 @@ function LanguageNote({ version, chapterId, requested, onRequested }: { version:
   // Wunsch mit optionaler Begründung (ADR-080): erst auf Klick, damit der Hinweis kurz bleibt
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
+  const [neededBy, setNeededBy] = useState('');
   if (!version || version.requestedLanguage === 'de' || !version.requestedLanguage) return null;
   const lang = version.requestedLanguage as string;
   // Übersetzung anfordern (ADR-075), wenn das Kapitel fehlt oder veraltet ist
   const request = async () => {
     setBusy(true);
     try {
-      await post('/reader/translation-requests', { chapterId, language: lang, ...(reason.trim() ? { reason: reason.trim() } : {}) });
+      await post('/reader/translation-requests', { chapterId, language: lang, ...(reason.trim() ? { reason: reason.trim() } : {}), ...(neededBy ? { neededBy } : {}) });
       setAsking(false);
       setReason('');
+      setNeededBy('');
       onRequested();
     } catch (e) {
       notify(errorText(e), 'error');
@@ -203,9 +205,13 @@ function LanguageNote({ version, chapterId, requested, onRequested }: { version:
           <label className="block small">{t('requestReason')}
             <textarea rows={2} maxLength={300} value={reason} placeholder={t('requestReasonPlaceholder')} onChange={(e) => setReason(e.target.value)} autoFocus />
           </label>
+          {/* Termin (ADR-086): frühestens heute */}
+          <label className="block small">{t('requestNeededBy')}
+            <input type="date" value={neededBy} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setNeededBy(e.target.value)} />
+          </label>
           <span className="row-actions">
             <button type="submit" className="btn small primary" disabled={busy}>{t('sendRequest')}</button>
-            <button type="button" className="btn small" onClick={() => (setAsking(false), setReason(''))}>{t('cancel')}</button>
+            <button type="button" className="btn small" onClick={() => (setAsking(false), setReason(''), setNeededBy(''))}>{t('cancel')}</button>
           </span>
         </form>
       ));
@@ -403,7 +409,7 @@ export function ReaderBookmarksPage() {
                       onChange={(e) => setNotes({ ...notes, [b.chapterId]: e.target.value })} />
                   </label>
                   <span className="row-actions">
-                    <button className="btn small primary" disabled={draft === undefined || draft === (b.note ?? '')} onClick={() => saveNote(b)} aria-label={`Notiz zu „${b.title}“ speichern`}>Notiz speichern</button>
+                    <button className="btn small primary" disabled={draft === undefined || draft === (b.note ?? '')} onClick={() => saveNote(b)} aria-label={`Notiz speichern: „${b.title}“`}>Notiz speichern</button>
                     <button className="btn small danger" onClick={() => remove(b)} aria-label={`Lesezeichen „${b.title}“ entfernen`}>Entfernen</button>
                   </span>
                 </li>

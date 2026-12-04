@@ -1533,5 +1533,36 @@
       "NFR-70",
       "NFR-71"
     ]
+  },
+  {
+    "id": "T-213",
+    "title": "Kapitel-Sammelfreigabe: Prüfliste je Sprache, Freigabe ausgewählter Übersetzungen mit Kommentar und Vier-Augen-Prinzip; Aufwandsvorschau der Stapelübersetzung",
+    "file": "apps/server/test/stage29.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-72",
+      "NFR-74"
+    ]
+  },
+  {
+    "id": "T-214",
+    "title": "Übersetzungswunsch mit Termin: Prüfung, Sortierung nach Termin, überfällig, Hinweis und Wochenübersicht",
+    "file": "apps/server/test/stage29.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-73"
+    ]
+  },
+  {
+    "id": "T-239",
+    "title": "Kapitel-Sammelfreigabe mit Kommentar, Aufwandsvorschau der Stapelübersetzung, Übersetzungswunsch mit Termin (Browser, axe 4.14, Playwright 1.65)",
+    "file": "e2e/tests/app.spec.ts",
+    "level": "e2e",
+    "requirements": [
+      "NFR-72",
+      "NFR-73",
+      "NFR-74",
+      "NFR-75"
+    ]
   }
 ]

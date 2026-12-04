@@ -31,6 +31,7 @@ const de = {
   notice: 'Hinweis', includesDrafts: 'enthält nicht freigegebene Entwürfe', cover: 'Deckblatt', printToc: 'Inhaltsverzeichnis des Handbuchs', pageOf: 'Seite {page} von {pages}', quote: '„{x}“',
   faqFilter: 'Fragen filtern', faqPlaceholder: 'z. B. Passwort', faqEmpty: 'Noch keine veröffentlichten Fragen.', faqPartly: 'Einige Fragen sind noch nicht übersetzt und erscheinen deutsch.',
   requestReason: 'Wofür brauchen Sie die Übersetzung? (optional)', requestReasonPlaceholder: 'z. B. für neue Kolleginnen und Kollegen im Lager', sendRequest: 'Anfordern',
+  requestNeededBy: 'Bis wann benötigt? (optional)',
 };
 export type ReaderTextKey = keyof typeof de;
 type Texts = Record<ReaderTextKey, string>;
@@ -63,6 +64,7 @@ const en: Texts = {
   notice: 'Note', includesDrafts: 'contains drafts that are not yet approved', cover: 'Cover page', printToc: 'Table of contents of the manual', pageOf: 'Page {page} of {pages}', quote: '“{x}”',
   faqFilter: 'Filter questions', faqPlaceholder: 'e.g. password', faqEmpty: 'No published questions yet.', faqPartly: 'Some questions have not been translated yet and appear in German.',
   requestReason: 'What do you need the translation for? (optional)', requestReasonPlaceholder: 'e.g. for new colleagues in the warehouse', sendRequest: 'Send request',
+  requestNeededBy: 'Needed by (optional)',
 };
 
 const fr: Texts = {
@@ -93,6 +95,7 @@ const fr: Texts = {
   notice: 'Remarque', includesDrafts: 'contient des brouillons non validés', cover: 'Page de garde', printToc: 'Table des matières du manuel', pageOf: 'Page {page} sur {pages}', quote: '« {x} »',
   faqFilter: 'Filtrer les questions', faqPlaceholder: 'p. ex. mot de passe', faqEmpty: 'Aucune question publiée pour l’instant.', faqPartly: 'Certaines questions ne sont pas encore traduites et apparaissent en allemand.',
   requestReason: 'Pourquoi avez-vous besoin de cette traduction ? (facultatif)', requestReasonPlaceholder: 'p. ex. pour les nouveaux collègues de l’entrepôt', sendRequest: 'Envoyer la demande',
+  requestNeededBy: 'Nécessaire avant le (facultatif)',
 };
 
 const es: Texts = {
@@ -123,6 +126,7 @@ const es: Texts = {
   notice: 'Nota', includesDrafts: 'contiene borradores no aprobados', cover: 'Portada', printToc: 'Índice del manual', pageOf: 'Página {page} de {pages}', quote: '«{x}»',
   faqFilter: 'Filtrar preguntas', faqPlaceholder: 'p. ej. contraseña', faqEmpty: 'Aún no hay preguntas publicadas.', faqPartly: 'Algunas preguntas aún no están traducidas y aparecen en alemán.',
   requestReason: '¿Para qué necesita la traducción? (opcional)', requestReasonPlaceholder: 'p. ej. para los nuevos compañeros del almacén', sendRequest: 'Enviar solicitud',
+  requestNeededBy: 'Necesario antes del (opcional)',
 };
 
 const it: Texts = {
@@ -153,6 +157,7 @@ const it: Texts = {
   notice: 'Nota', includesDrafts: 'contiene bozze non approvate', cover: 'Copertina', printToc: 'Indice del manuale', pageOf: 'Pagina {page} di {pages}', quote: '«{x}»',
   faqFilter: 'Filtra domande', faqPlaceholder: 'ad es. password', faqEmpty: 'Nessuna domanda pubblicata finora.', faqPartly: 'Alcune domande non sono ancora tradotte e appaiono in tedesco.',
   requestReason: 'Per cosa vi serve la traduzione? (facoltativo)', requestReasonPlaceholder: 'ad es. per i nuovi colleghi del magazzino', sendRequest: 'Invia richiesta',
+  requestNeededBy: 'Necessario entro il (facoltativo)',
 };
 
 const nl: Texts = {
@@ -183,6 +188,7 @@ const nl: Texts = {
   notice: 'Opmerking', includesDrafts: 'bevat nog niet vrijgegeven concepten', cover: 'Titelpagina', printToc: 'Inhoudsopgave van de handleiding', pageOf: 'Pagina {page} van {pages}', quote: '‘{x}’',
   faqFilter: 'Vragen filteren', faqPlaceholder: 'bijv. wachtwoord', faqEmpty: 'Nog geen gepubliceerde vragen.', faqPartly: 'Sommige vragen zijn nog niet vertaald en verschijnen in het Duits.',
   requestReason: 'Waarvoor hebt u de vertaling nodig? (optioneel)', requestReasonPlaceholder: 'bijv. voor nieuwe collega’s in het magazijn', sendRequest: 'Aanvraag versturen',
+  requestNeededBy: 'Nodig vóór (optioneel)',
 };
 
 const pl: Texts = {
@@ -213,6 +219,7 @@ const pl: Texts = {
   notice: 'Informacja', includesDrafts: 'zawiera niezatwierdzone wersje robocze', cover: 'Strona tytułowa', printToc: 'Spis treści podręcznika', pageOf: 'Strona {page} z {pages}', quote: '„{x}”',
   faqFilter: 'Filtruj pytania', faqPlaceholder: 'np. hasło', faqEmpty: 'Brak opublikowanych pytań.', faqPartly: 'Niektóre pytania nie zostały jeszcze przetłumaczone i są wyświetlane po niemiecku.',
   requestReason: 'Do czego potrzebujesz tłumaczenia? (opcjonalnie)', requestReasonPlaceholder: 'np. dla nowych współpracowników w magazynie', sendRequest: 'Wyślij prośbę',
+  requestNeededBy: 'Potrzebne do (opcjonalnie)',
 };
 
 const cs: Texts = {
@@ -243,6 +250,7 @@ const cs: Texts = {
   notice: 'Poznámka', includesDrafts: 'obsahuje neschválené koncepty', cover: 'Titulní strana', printToc: 'Obsah příručky', pageOf: 'Strana {page} z {pages}', quote: '„{x}“',
   faqFilter: 'Filtrovat otázky', faqPlaceholder: 'např. heslo', faqEmpty: 'Zatím nejsou zveřejněny žádné otázky.', faqPartly: 'Některé otázky zatím nejsou přeloženy a zobrazují se německy.',
   requestReason: 'K čemu překlad potřebujete? (nepovinné)', requestReasonPlaceholder: 'např. pro nové kolegy ve skladu', sendRequest: 'Odeslat žádost',
+  requestNeededBy: 'Potřebné do (nepovinné)',
 };
 
 const pt: Texts = {
@@ -273,6 +281,7 @@ const pt: Texts = {
   notice: 'Nota', includesDrafts: 'contém rascunhos não aprovados', cover: 'Capa', printToc: 'Índice do manual', pageOf: 'Página {page} de {pages}', quote: '«{x}»',
   faqFilter: 'Filtrar perguntas', faqPlaceholder: 'p. ex. palavra-passe', faqEmpty: 'Ainda não há perguntas publicadas.', faqPartly: 'Algumas perguntas ainda não foram traduzidas e aparecem em alemão.',
   requestReason: 'Para que precisa da tradução? (opcional)', requestReasonPlaceholder: 'p. ex. para os novos colegas do armazém', sendRequest: 'Enviar pedido',
+  requestNeededBy: 'Necessário até (opcional)',
 };
 
 const TEXTS: Record<string, Texts> = { de, en, fr, es, it, nl, pl, cs, pt };
