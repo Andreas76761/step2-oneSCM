@@ -21,7 +21,7 @@ Die CI (`.github/workflows/aftersales-dashboard.yml`) führt beide Testläufe be
 npm install                 # d3 für den Laufzeit-Ersatz (Playwright wird mitgeführt)
 npm test                    # Browser-Testlauf, 224 Prüfungen
 npm run test:shots          # zusätzlich Screenshots nach test/screenshots/
-npm run test:excel          # Excel-Template bauen, mit LibreOffice rechnen, Kernwerte, Simulationen, Rankings und To do prüfen (23 Prüfungen)
+npm run test:excel          # Excel-Template bauen, mit LibreOffice rechnen, Kernwerte, Simulationen, Rankings, To do und Händler-Verlauf prüfen (25 Prüfungen)
 npm run test:kpi            # Kennzahlen aller 16 Register im Excel-Template gegen die Dashboard-Rechnung vergleichen (Region, Monat, Dimension)
 npm run test:export         # Booklet als PDF, Word und PowerPoint erzeugen (nach test/export/), zum Ansehen
 ```
