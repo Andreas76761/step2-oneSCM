@@ -13,6 +13,7 @@
 
 ### Sicherheit
 - Abhängigkeiten aktualisiert, damit `npm audit` für Laufzeitpakete wieder ohne Befund ist: react-router-dom 7.18.7, glob, minimatch.
+- Vier-Augen-Prinzip der Kapitel-Sammelfreigabe prüft die Beteiligten anhand des Audit-Protokolls – frühere Bearbeitungen zählen auch, wenn der Absatz später überschrieben wurde (PR #31).
 
 ## 0.28.0 – Etappe 28 (29.11.2026)
 

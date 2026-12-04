@@ -192,11 +192,20 @@ export async function cancelChapterBatch(ctx: Ctx, id: string, user: User) {
 
 type Blocked = 'incomplete' | 'issues' | 'no_title' | 'own_edit' | null;
 
-/** Personen, die an einer Übersetzung gearbeitet haben (angelegt, KI-Lauf ausgelöst oder Absatz bearbeitet) */
+/**
+ * Personen, die an einer Übersetzung gearbeitet haben – aus dem unveränderlichen Audit-Protokoll (angelegt, KI-Lauf ausgelöst
+ * oder abgeschlossen, Titel gesetzt, Absatz bearbeitet), nicht nur aus dem jeweils letzten Bearbeiter eines Absatzes: sonst
+ * fiele eine frühere Bearbeitung heraus, sobald jemand anderes denselben Absatz später ändert.
+ */
 async function editorsOf(ctx: Ctx, translationId: string) {
   const t = await ctx.db.get('SELECT created_by FROM translations WHERE id = ?', translationId);
-  const rows = await ctx.db.all('SELECT DISTINCT updated_by FROM translation_blocks WHERE translation_id = ? AND updated_by IS NOT NULL', translationId);
-  return new Set([t?.created_by as string, ...rows.map((r) => r.updated_by as string)].filter(Boolean));
+  const events = await ctx.db.all(
+    `SELECT DISTINCT actor FROM audit_events WHERE entity_type = 'translation' AND entity_id = ?
+       AND action IN ('translation.created', 'translation.block_edited', 'translation.title_set', 'translation.machine_requested', 'translation.machine_completed')`,
+    translationId,
+  );
+  const blocks = await ctx.db.all('SELECT DISTINCT updated_by FROM translation_blocks WHERE translation_id = ? AND updated_by IS NOT NULL', translationId);
+  return new Set([t?.created_by as string, ...events.map((r) => r.actor as string), ...blocks.map((r) => r.updated_by as string)].filter((x) => x && x !== 'system'));
 }
 
 /** Prüfliste je Sprache: aktuelle Entwürfe mit Stand und Grund, falls die angemeldete Person sie nicht im Stapel freigeben kann */

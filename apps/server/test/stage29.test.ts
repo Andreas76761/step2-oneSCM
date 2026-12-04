@@ -68,6 +68,11 @@ describe('Etappe 29', () => {
       expect(forApprover[0]).toMatchObject({ chapterId: a.chapterId, sourceTitle: 'Auftrag anlegen', title: 'Create order' });
       const forAdmin = (await call('GET', '/translations/approvable?language=en', undefined, 'u-admin')).json;
       expect(forAdmin.find((t: any) => t.translationId === tc).blocked).toBe('own_edit');
+      // frühere Bearbeitung zählt auch, wenn jemand anderes den Absatz danach überschreibt (Audit-Protokoll)
+      const blk = (await call('GET', `/translations/${ta}`)).json.sections.flatMap((x: any) => x.blocks)[0];
+      await call('PATCH', `/translation-blocks/${blk.id}`, { text: `${blk.text} ` }, 'u-admin');
+      await call('PATCH', `/translation-blocks/${blk.id}`, { text: blk.text }, 'u-redaktion');
+      expect((await call('GET', '/translations/approvable?language=en', undefined, 'u-admin')).json.find((t: any) => t.translationId === ta).blocked).toBe('own_edit');
       // Vier-Augen-Prinzip auch beim direkten Aufruf
       const own = (await call('POST', '/translations/approve', { language: 'en', translationIds: [tc], comment: 'ok' }, 'u-admin')).json;
       expect(own.approved).toEqual([]);
