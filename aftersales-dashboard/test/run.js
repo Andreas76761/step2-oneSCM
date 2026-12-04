@@ -20,7 +20,7 @@ async function openSim4a(page) { await page.evaluate(() => { window.__hod.show('
   ok('Seite lädt ohne Fehler', errors.length === 0, errors.slice(0, 3).join(' | '));
   ok('Hilfsobjekt window.__hod vorhanden', await page.evaluate(() => !!window.__hod));
   const tabs = await page.evaluate(() => [...document.querySelectorAll('.tab[data-tab]')].map((b) => b.dataset.tab));
-  ok('41 Register in der Navigation', tabs.length === 41, tabs.length);
+  ok('42 Register in der Navigation', tabs.length === 42, tabs.length);
   await take('start');
 
   sec('2 Alle Register öffnen');
@@ -248,12 +248,42 @@ async function openSim4a(page) { await page.evaluate(() => { window.__hod.show('
   ok('CSV: Kopfzeile wie im Excel-Blatt, Szenario mit Ergebnissen', /Modell;Szenario;Gespeichert;Ablage;Abweichende Regler;Ergebnis;Wert/.test(csvTxt) && /Gesamtrechnung \(gekoppelt\);CSV Test;/.test(csvTxt) && /Betriebsergebnis, Planwert/.test(csvTxt), csvTxt.slice(0, 300));
   await page.evaluate(() => { localStorage.removeItem('aftersales-scenarios-v1'); window.__sim.SCN.local.length = 0; });
 
+  sec('4r Register To do');
+  const tdp = await browser.newPage({ viewport: { width: 1360, height: 900 } }), tderr = []; tdp.on('pageerror', (e) => tderr.push(e.message));
+  await tdp.goto(url + '?stub=admin', { waitUntil: 'load' }); await tdp.waitForTimeout(900);
+  await tdp.evaluate(() => { try { localStorage.removeItem('aftersales-todo-v1'); } catch (e) { /* */ } window.__hod.show('td'); }); await tdp.waitForTimeout(700);
+  const td0 = await tdp.evaluate(() => ({ rows: [...document.querySelectorAll('#tb-td tbody tr')].length, tiles: document.querySelectorAll('#td-tiles .kt').length, first: document.querySelector('#tb-td tbody tr td:nth-child(2)').textContent, dates: [...document.querySelectorAll('#tb-td tbody tr input[type=date]')].every((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.value)), ov: !!document.getElementById('ov-td') }));
+  ok('To do: Tabelle zeigt die 11 offenen To-dos, 5 Kacheln, Übersichtskarte', td0.rows === 11 && td0.tiles === 5 && td0.ov && td0.dates, JSON.stringify(td0));
+  ok('To do: nach Datum sortiert (erstes To-do T01)', td0.first === 'T01', td0.first);
+  await tdp.selectOption('#tb-td select[aria-label="Status T01"]', 'Erledigt'); await tdp.waitForTimeout(300);
+  const td1 = await tdp.evaluate(() => ({ rows: document.querySelectorAll('#tb-td tbody tr').length, st: window.__td.items().find((x) => x.id === 'T01'), ls: JSON.parse(localStorage.getItem('aftersales-todo-v1') || '{}') }));
+  ok('To do: Status „Erledigt“ setzt das Erledigt-Datum, Punkt verschwindet aus der offenen Liste und wird gespeichert', td1.rows === 10 && td1.st.s === 'Erledigt' && /^\d{4}-\d{2}-\d{2}$/.test(td1.st.done) && td1.ls.over && td1.ls.over.T01.s === 'Erledigt', JSON.stringify(td1));
+  await tdp.selectOption('#td-stat', 'Erledigt'); await tdp.waitForTimeout(200);
+  const td2 = await tdp.evaluate(() => [...document.querySelectorAll('#tb-td tbody tr')].map((r) => r.textContent.includes('erledigt am')));
+  ok('To do: Filter „Erledigt“ zeigt 3 erledigte Punkte mit Datum', td2.length === 3 && td2.every(Boolean), td2.length);
+  await tdp.selectOption('#td-stat', 'Offene'); await tdp.fill('#td-new-t', 'Testpunkt Eins'); await tdp.fill('#td-new-d', '2020-01-01'); await tdp.click('#td-add'); await tdp.waitForTimeout(300);
+  const td3 = await tdp.evaluate(() => ({ first: document.querySelector('#tb-td tbody tr td:nth-child(3)').textContent, late: document.querySelector('#tb-td tbody tr').className, tile: document.querySelectorAll('#td-tiles .kt')[1].textContent }));
+  ok('To do: eigenes To-do mit altem Datum steht oben und ist als überfällig markiert', /Testpunkt Eins/.test(td3.first) && /locked/.test(td3.late) && /1/.test(td3.tile), JSON.stringify(td3));
+  await tdp.click('#tb-td tbody tr button[aria-label$="löschen"]'); await tdp.waitForTimeout(250);
+  ok('To do: eigenes To-do lässt sich löschen', (await tdp.evaluate(() => window.__td.items().filter((x) => x.custom).length)) === 0);
+  // Aktivitäten aus den Maßnahmen erscheinen in der Liste
+  await tdp.evaluate(() => window.__hod.show('ma')); await tdp.waitForTimeout(500);
+  await tdp.fill('#ma-title', 'Testaktivität Lieferzeit'); await tdp.fill('#ma-due', '2020-02-02'); await tdp.click('#ma-save'); await tdp.waitForTimeout(500);
+  await tdp.evaluate(() => window.__hod.show('td')); await tdp.waitForTimeout(500);
+  const td4 = await tdp.evaluate(() => { const r = [...document.querySelectorAll('#tb-td tbody tr')].find((x) => x.textContent.includes('Testaktivität Lieferzeit')); return r ? { typ: r.cells[0].textContent, late: /überfällig/.test(r.textContent) } : null; });
+  ok('To do: offene Maßnahme erscheint als Aktivität mit Status und Datum, überfällig markiert', !!td4 && td4.typ === 'Aktivität' && td4.late, JSON.stringify(td4));
+  const vwp = await browser.newPage(); await vwp.goto(url + '?stub=viewer', { waitUntil: 'load' }); await vwp.waitForTimeout(900); await vwp.evaluate(() => { try { localStorage.removeItem('aftersales-todo-v1'); } catch (e) { /* */ } window.__hod.show('td'); }); await vwp.waitForTimeout(600);
+  const td5 = await vwp.evaluate(() => ({ dis: [...document.querySelectorAll('#tb-td select')].every((s) => s.disabled), newHidden: document.getElementById('td-new').hidden }));
+  ok('To do: Rolle Betrachter kann nur lesen (Auswahl gesperrt, Formular verborgen)', td5.dis && td5.newHidden, JSON.stringify(td5));
+  ok('To do: keine Skriptfehler', tderr.length === 0, tderr);
+  await tdp.close(); await vwp.close();
+
   sec('4m Handy-Ansicht (390 px): keine Seite läuft über');
   const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), mob = await mctx.newPage(), moberr = []; mob.on('pageerror', (e) => moberr.push(e.message));
   await mob.goto(url, { waitUntil: 'load' }); await mob.waitForTimeout(900);
   const over = [];
   for (const t of tabs) { await mob.evaluate((x) => window.__hod.show(x), t); await mob.waitForTimeout(250); const r = await mob.evaluate((x) => { const vw = document.documentElement.clientWidth, pan = document.getElementById(x); const wide = [...pan.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); if (!b.width || b.right <= vw + 2) return false; let a = e.parentElement; while (a && a !== pan) { const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return false; a = a.parentElement; } return true; }); return { sw: document.documentElement.scrollWidth, vw, n: wide.length, ex: wide.slice(0, 2).map((e) => e.tagName + '#' + e.id) }; }, t); if (r.sw > r.vw + 1 || r.n) over.push(t + ' ' + JSON.stringify(r)); if (['head', 'tv', 'sim', 'ma'].includes(t)) await mob.screenshot({ path: SHOTS ? path.join(SHOTS, 'handy-' + t + '.png') : '/dev/null', fullPage: false }).catch(() => {}); }
-  ok('Alle 41 Register passen in 390 px Breite (kein seitliches Scrollen der Seite)', over.length === 0, over);
+  ok('Alle 42 Register passen in 390 px Breite (kein seitliches Scrollen der Seite)', over.length === 0, over);
   ok('Handy-Ansicht ohne Skriptfehler', moberr.length === 0, moberr.slice(0, 2)); await mctx.close();
 
   sec('4l Stile in eigener Datei, Platz in index.html');

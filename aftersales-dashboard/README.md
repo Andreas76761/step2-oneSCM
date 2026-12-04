@@ -1,6 +1,6 @@
 # Aftersales Parts – Head of (Version 3.0)
 
-KPI-Dashboard für den Teile-Aftersales eines Premium-Fahrzeugherstellers auf **erfundenen Testdaten**: 41 Register, 9 Simulationen, Import/Export, Booklet (PDF, Word, PowerPoint), Chat-Fenster mit Maßnahmen-Tracker und ein Excel-Template.
+KPI-Dashboard für den Teile-Aftersales eines Premium-Fahrzeugherstellers auf **erfundenen Testdaten**: 42 Register, 9 Simulationen, Import/Export, Booklet (PDF, Word, PowerPoint), Chat-Fenster mit Maßnahmen-Tracker und ein Excel-Template.
 
 Dieser Ordner ist die Quelle der Wahrheit für das veröffentlichte Dashboard. Er ist eigenständig: kein Bezug zu den übrigen Ordnern des Repositories, kein Teil von dessen npm-Workspaces und der CI.
 
@@ -8,7 +8,7 @@ Dieser Ordner ist die Quelle der Wahrheit für das veröffentlichte Dashboard. E
 
 | Ordner | Inhalt |
 |---|---|
-| `src/` | Die Seite: `index.html` (Markup), `styles.css` (Stile) und 45 Skripte (`app.js` Kern, `calcs.js` und `v3calc.js` berechnete Datensätze, `v3.js` neue Register, `sim.js` Simulationen, `imp*.js`/`exp.js` Import und Export, `bk*.js` Booklet, `chat.js` Chat …). Die Reihenfolge der Skripte steht in `index.html`. |
+| `src/` | Die Seite: `index.html` (Markup), `styles.css` (Stile) und 46 Skripte (`app.js` Kern, `calcs.js` und `v3calc.js` berechnete Datensätze, `v3.js` neue Register, `sim.js` Simulationen, `imp*.js`/`exp.js` Import und Export, `bk*.js` Booklet, `chat.js` Chat …). Die Reihenfolge der Skripte steht in `index.html`. |
 | `data/` | Alle 101 Datensätze als JSON (`_manifest.json` listet Titel und Beschreibung). Blattnamen des Excel-Imports = Dateinamen. |
 | `excel/` | Generator des Excel-Templates (`main.py`) mit 16 Registern, Treiberbaum, Händler-Rankings, 9 Simulationen (5 als Formeln, 4 Zufallsmodelle mit festen Zufallszahlen) und allen Datenblättern. |
 | `test/` | Browser-Testlauf mit Laufzeit-Ersatz (`dash-mock.js`), Server (`server.js`) und Prüfungen (`run.js`). |
@@ -19,14 +19,14 @@ Die CI (`.github/workflows/aftersales-dashboard.yml`) führt beide Testläufe be
 
 ```bash
 npm install                 # d3 für den Laufzeit-Ersatz (Playwright wird mitgeführt)
-npm test                    # Browser-Testlauf, 213 Prüfungen
+npm test                    # Browser-Testlauf, 223 Prüfungen
 npm run test:shots          # zusätzlich Screenshots nach test/screenshots/
 npm run test:excel          # Excel-Template bauen, mit LibreOffice rechnen, Kernwerte, Simulationen und Rankings prüfen (21 Prüfungen)
 npm run test:kpi            # Kennzahlen aller 16 Register im Excel-Template gegen die Dashboard-Rechnung vergleichen (Region, Monat, Dimension)
 npm run test:export         # Booklet als PDF, Word und PowerPoint erzeugen (nach test/export/), zum Ansehen
 ```
 
-Der Browser-Testlauf lädt die Seite mit einem Ersatz für die Dashboard-Laufzeitumgebung (`window.dash`, Datensätze aus `data/`), öffnet alle 41 Register und prüft: keine Skriptfehler, Inhalt sichtbar, Summen-Kennzahlen, alle 9 Simulationen (u. a. Ausgangslage der Gesamtrechnung = Betriebsergebnis im Register Ertrag, Preis/Zoll ohne Änderung = 0) und Eckdaten der Datensätze.
+Der Browser-Testlauf lädt die Seite mit einem Ersatz für die Dashboard-Laufzeitumgebung (`window.dash`, Datensätze aus `data/`), öffnet alle 42 Register und prüft: keine Skriptfehler, Inhalt sichtbar, Summen-Kennzahlen, alle 9 Simulationen (u. a. Ausgangslage der Gesamtrechnung = Betriebsergebnis im Register Ertrag, Preis/Zoll ohne Änderung = 0) und Eckdaten der Datensätze.
 Ist im System bereits ein Chromium vorhanden, den Pfad mit `CHROMIUM_PATH=/pfad/zu/chrome npm test` angeben.
 
 Grenzen: Der Laufzeit-Ersatz bildet nur `dash.data`, `dash.calc`, `dash.params` und `dash.onData` nach. Datenbank, Chat-Speicher und die Darstellung im Artifact-Fenster (Farben, Themen) sind nicht Teil des Tests.

@@ -10,7 +10,7 @@ const FMT = { eur_k: (v) => n0.format(v) + ' k€', pct: (v) => n1.format(v) + '
   score: (v) => n2.format(v), idx: (v) => n1.format(v), n1: (v) => n1.format(v) };
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const mlabel = (m) => MON[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4);
-const TABS = ['head', 'net', 'ws', 'mo', 'pm', 'pr', 'mk', 'lg', 'iv', 'tr', 'wa', 'cu', 'co', 'mt', 'dl', 'dt', 'mg', 'fc', 'vp', 'pf', 'pl', 'an', 'hy', 'vid', 'ah', 'st', 'al', 'ma', 'ide', 'tv', 'er', 'qg', 'lx', 'el', 'sim', 'gl', 'da', 'imp', 'exp', 'bk', 'dc'];
+const TABS = ['head', 'net', 'ws', 'mo', 'pm', 'pr', 'mk', 'lg', 'iv', 'tr', 'wa', 'cu', 'co', 'mt', 'dl', 'dt', 'mg', 'fc', 'vp', 'pf', 'pl', 'an', 'hy', 'vid', 'ah', 'st', 'al', 'ma', 'td', 'ide', 'tv', 'er', 'qg', 'lx', 'el', 'sim', 'gl', 'da', 'imp', 'exp', 'bk', 'dc'];
 const ALIAS = { pa: 'an' };
 let cur = TABS.includes(ALIAS[location.hash.slice(1)] || location.hash.slice(1)) ? (ALIAS[location.hash.slice(1)] || location.hash.slice(1)) : 'head';
 const tip = document.getElementById('tip');

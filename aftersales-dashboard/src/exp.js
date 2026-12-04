@@ -9,7 +9,7 @@
   const MAP = {
     head: { chap: ['sum', 'head'], raw: [] }, net: { chap: ['imp'], extra: ['net'], raw: ['Europa-Netz'] }, ws: { chap: ['ws'], raw: ['Workshop'] }, mk: { extra: ['mk'], raw: ['Markt'] }, iv: { extra: ['iv'], raw: ['Bestand'] }, dl: { extra: ['dl'], raw: ['Händler'] },
     dt: { chap: ['dt', 'dtx'], raw: ['Treiberbaum'] }, mg: { chap: ['mg', 'mgx'], raw: ['Marge'] }, fc: { chap: ['fcx'], raw: ['Jahresplanung und Forecast'] }, vp: { chap: ['vp', 'vpx'], raw: ['Vehicle Parc'] }, pf: { chap: ['pf'], raw: [] }, pl: { extra: ['pl'], raw: [] },
-    an: { chap: ['pa', 'pax', 'anx', 'vio', 'hmx'], raw: [] }, hy: { chap: ['hy'], raw: [] }, vid: { chap: ['vid'], raw: [] }, ah: { chap: ['ah'], raw: [] }, st: { chap: ['st'], raw: [] }, al: { extra: ['al'], raw: [] }, ma: { chap: ['ma'], raw: ['Maßnahmen'] }, ide: { chap: ['ide'], raw: ['Ideenspeicher'] },
+    an: { chap: ['pa', 'pax', 'anx', 'vio', 'hmx'], raw: [] }, hy: { chap: ['hy'], raw: [] }, vid: { chap: ['vid'], raw: [] }, ah: { chap: ['ah'], raw: [] }, st: { chap: ['st'], raw: [] }, al: { extra: ['al'], raw: [] }, td: { chap: [], raw: [] }, ma: { chap: ['ma'], raw: ['Maßnahmen'] }, ide: { chap: ['ide'], raw: ['Ideenspeicher'] },
     gl: { chap: ['gl'], raw: ['Glossar'] }, da: { extra: ['da'], raw: ['Datenanbindung'] }, dc: { chap: ['dc'], raw: [] }
   };
   BU.forEach((k) => { MAP[k] = { chap: ['bu_' + k], raw: [I.CH.find((c) => ({ mo: 'Market Operation', pm: 'Productmanagement', pr: 'Pricing', lg: 'Logistik', tr: 'Training', wa: 'Warranty', cu: 'Customer', co: 'Competitor', mt: 'Marketing' })[k] === c[0])[0]] }; });
