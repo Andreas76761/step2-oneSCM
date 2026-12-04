@@ -11,6 +11,9 @@
 ### Geändert
 - **Playwright 1.65.2 und axe 4.14 (ADR-088):** CI wieder auf `ubuntu-latest`; zugängliche Namen enthalten die sichtbare Beschriftung (WCAG 2.5.3) – „Notiz speichern: …“, „… übersetzen“ bei fehlender FAQ-Übersetzung.
 
+### Sicherheit
+- Abhängigkeiten aktualisiert, damit `npm audit` für Laufzeitpakete wieder ohne Befund ist: react-router-dom 7.18.7, glob, minimatch.
+
 ## 0.28.0 – Etappe 28 (29.11.2026)
 
 ### Hinzugefügt
