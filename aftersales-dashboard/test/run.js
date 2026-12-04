@@ -186,7 +186,9 @@ async function openSim4a(page) { await page.evaluate(() => { window.__hod.show('
   ok('Booklet-Kapitel Documentation enthält die neuen Features', dbk.has.every(Boolean), dbk.has);
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(700);
   const chap = await page.evaluate(() => { const B = window.__bk; return { sel: B.S.sel.size, secs: B.buildModel().sections.length }; });
-  ok('Booklet: 41 Kapitel vorgewählt, mindestens 40 werden erstellt', chap.sel === 41 && chap.secs >= 40, JSON.stringify(chap));
+  ok('Booklet: 42 Kapitel vorgewählt, mindestens 41 werden erstellt', chap.sel === 42 && chap.secs >= 41, JSON.stringify(chap));
+  const bkTd = await page.evaluate(() => { const B = window.__bk, keep = new Set(B.S.sel); B.S.sel = new Set(['td']); window.__hod.show('td'); const m = B.buildModel(), txt = JSON.stringify(m); B.S.sel = keep; return { n: m.sections.length, hasTitle: /To do: offene Aktivitäten/.test(txt), open: /Offen zum Abarbeiten \(\d+\)/.test(txt), t01: /T01/.test(txt), done: /Erledigt \(2\)/.test(txt) }; });
+  ok('Booklet-Kapitel „To do“: offene Punkte als Tabelle, erledigte getrennt', bkTd.hasTitle && bkTd.open && bkTd.t01 && bkTd.done, JSON.stringify(bkTd));
   ok('Documentation und Booklet ohne Skriptfehler', errors.length === 0, errors.slice(0, 2).join(' | '));
 
   sec('4n Erinnerung an überfällige Maßnahmen und Neu rechnen veralteter Szenarien');

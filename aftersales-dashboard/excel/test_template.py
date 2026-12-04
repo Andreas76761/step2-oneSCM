@@ -13,7 +13,7 @@ subprocess.run(['soffice', '--headless', '--calc', '--convert-to', 'xlsx', '--ou
 wb = openpyxl.load_workbook(os.path.join(tmp, 'rc', 'template.xlsx'), data_only=True)
 errs = [(w.title, c.coordinate) for w in wb for row in w.iter_rows() for c in row if isinstance(c.value, str) and (c.value.startswith('#') or c.value.startswith('Err:'))]
 chk('keine Formelfehler', not errs, errs[:3])
-chk('16 Register, Treiberbaum, 10 Simulationsblätter', sum(n.startswith('R_') and n not in ('R_DT', 'R_Ranking') for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 10 and 'R_DT' in wb.sheetnames and 'R_Ranking' in wb.sheetnames, wb.sheetnames[:8])
+chk('16 Register, Treiberbaum, 10 Simulationsblätter', sum(n.startswith('R_') and n not in ('R_DT', 'R_Ranking', 'R_ToDo') for n in wb.sheetnames) == 16 and sum(n.startswith('Sim_') for n in wb.sheetnames) == 10 and 'R_DT' in wb.sheetnames and 'R_Ranking' in wb.sheetnames and 'R_ToDo' in wb.sheetnames, wb.sheetnames[:8])
 mo = [r for r in load('mo_monthly') if r['region'] == 'Alle' and r['dim'] == 'Alle' and r['member'] == 'Alle' and r['month'] == '2026-09'][0]
 r = wb['R_MO']; chk('R_MO Umsatz Sept. 2026 = Rohdaten', abs(r['C13'].value - mo['revenue_k']) < 1e-6, (r['C13'].value, mo['revenue_k']))
 er = [x for x in load('er_monthly') if x['region'] == 'Alle']; ref = sum(x['ebit_k'] for x in er)
@@ -50,6 +50,13 @@ hr = next(i for i in range(30, 70) if rr.cell(i, 1).value == 'Register')
 def rk_(ds, k, hib):
     rows = load(ds); me = next(z for z in rows if z['id'] == 'H-001')[k]; return 1 + sum(1 for y in rows if (y[k] > me if hib else y[k] < me))
 chk('R_Ranking: Händler-Steckbrief (Rang in Umsatz, Teileverfügbarkeit, Deckungsgrad) = Rohdaten', [rr.cell(hr + 1 + i, 4).value for i in (0, 2, 8)] == [rk_('mo_dealer', 'revenue_k', 1), rk_('tv_dealer', 'order_to_shop_h', 0), rk_('er_dealer', 'absorption_pct', 1)], [rr.cell(hr + 1 + i, 4).value for i in (0, 2, 8)])
+import datetime as _dt, re as _re
+td = wb['R_ToDo']; tsrc = open(os.path.join(HERE, '..', 'src', 'td.js'), encoding='utf-8').read()
+seed = _re.findall(r"\{ id: '(T\d+)', t: '.*?', bu: '.*?', who: '.*?', s: '(.*?)', d: '(.*?)'", tsrc); tday = _dt.date.today()
+n_open = sum(1 for _, s, d in seed if s != 'Erledigt'); n_late = sum(1 for _, s, d in seed if s != 'Erledigt' and _dt.date.fromisoformat(d) < tday)
+vt = [td.cell(4 + i, 2).value for i in range(1, 5)]
+chk('R_ToDo: 13 To-dos aus dem Dashboard, Zähler offen, überfällig, in Arbeit, erledigt stimmen mit der Liste und dem Tagesdatum', len(seed) == 13 and vt[0] == n_open and vt[1] == n_late and vt[3] == 13 - n_open, (vt, n_open, n_late, len(seed)))
+chk('R_ToDo: Überfällig-Hinweis nur bei offenen Punkten mit Termin vor heute', all((td.cell(13 + i, 10).value == 'überfällig') == (seed[i][1] != 'Erledigt' and _dt.date.fromisoformat(seed[i][2]) < tday) for i in range(13)), [td.cell(13 + i, 10).value for i in range(13)])
 chk('Blatt Szenarien (Vorlage) vorhanden', 'Szenarien' in wb.sheetnames)
 abs_ = [x['absorption_pct'] for x in load('er_monthly')]; chk('Absorptionsquote ohne Deckelung', max(abs_) >= 100, max(abs_))
 shutil.rmtree(tmp, ignore_errors=True)
