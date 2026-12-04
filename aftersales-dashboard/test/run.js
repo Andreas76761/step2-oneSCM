@@ -261,9 +261,10 @@ async function openSim4a(page) { await page.evaluate(() => { window.__hod.show('
   await tdp.selectOption('#td-stat', 'Erledigt'); await tdp.waitForTimeout(200);
   const td2 = await tdp.evaluate(() => [...document.querySelectorAll('#tb-td tbody tr')].map((r) => r.textContent.includes('erledigt am')));
   ok('To do: Filter „Erledigt“ zeigt 3 erledigte Punkte mit Datum', td2.length === 3 && td2.every(Boolean), td2.length);
+  const lateBefore = await tdp.evaluate(() => window.__td.stats().toLate);
   await tdp.selectOption('#td-stat', 'Offene'); await tdp.fill('#td-new-t', 'Testpunkt Eins'); await tdp.fill('#td-new-d', '2020-01-01'); await tdp.click('#td-add'); await tdp.waitForTimeout(300);
-  const td3 = await tdp.evaluate(() => ({ first: document.querySelector('#tb-td tbody tr td:nth-child(3)').textContent, late: document.querySelector('#tb-td tbody tr').className, tile: document.querySelectorAll('#td-tiles .kt')[1].textContent }));
-  ok('To do: eigenes To-do mit altem Datum steht oben und ist als überfällig markiert', /Testpunkt Eins/.test(td3.first) && /locked/.test(td3.late) && /1/.test(td3.tile), JSON.stringify(td3));
+  const td3 = await tdp.evaluate(() => ({ first: document.querySelector('#tb-td tbody tr td:nth-child(3)').textContent, late: document.querySelector('#tb-td tbody tr').className, lateNow: window.__td.stats().toLate }));
+  ok('To do: eigenes To-do mit altem Datum steht oben und ist als überfällig markiert', /Testpunkt Eins/.test(td3.first) && /locked/.test(td3.late) && td3.lateNow === lateBefore + 1, JSON.stringify([td3, lateBefore]));
   await tdp.click('#tb-td tbody tr button[aria-label$="löschen"]'); await tdp.waitForTimeout(250);
   ok('To do: eigenes To-do lässt sich löschen', (await tdp.evaluate(() => window.__td.items().filter((x) => x.custom).length)) === 0);
   // Aktivitäten aus den Maßnahmen erscheinen in der Liste
