@@ -6,7 +6,8 @@ import { json, newId, now, parseJson, type Row } from '../db.js';
 import { LANGUAGES } from '../domain/translate.js';
 import { badRequest, conflict, notFound, Problem } from '../problem.js';
 import { projectNotice } from './collaboration.js';
-import { createTranslation, projectLanguages, runMachineTranslation } from './translations.js';
+import { estimateLlm } from './llmEstimate.js';
+import { approveTranslation, createTranslation, listTranslations, projectLanguages, runMachineTranslation, TRANSLATABLE } from './translations.js';
 
 const isUniqueViolation = (e: any) => e?.code === '23505' || /UNIQUE constraint failed/i.test(String(e?.message));
 
@@ -48,7 +49,24 @@ export async function chapterBatchPreview(ctx: Ctx, lang: unknown) {
   const language = await targetLanguage(ctx, lang);
   const rows = await pendingChapters(ctx, language);
   const outdated = rows.filter((r) => Number(r.approved_before) > 0).length;
-  return { language, pending: rows.length, missing: rows.length - outdated, outdated, chapters: rows.map((r) => ({ chapterId: r.id as string, title: String(r.title), outdated: Number(r.approved_before) > 0 })) };
+  // Aufwand (ADR-087): übersetzbare Absätze der aktuellen Freigaben plus je Kapitel der Titel
+  let blocks = 0;
+  let characters = rows.reduce((n, r) => n + String(r.title).length, 0);
+  if (rows.length) {
+    const ids = rows.map((r) => r.version_id as string);
+    const s = await ctx.db.get(
+      `SELECT COUNT(*) AS n, SUM(LENGTH(text)) AS chars FROM content_blocks WHERE chapter_version_id IN (${ids.map(() => '?').join(',')})
+         AND deleted_at IS NULL AND section_code <> 'status' AND kind IN (${TRANSLATABLE.map(() => '?').join(',')})`,
+      ...ids, ...TRANSLATABLE,
+    );
+    blocks = Number(s?.n ?? 0);
+    characters += Number(s?.chars ?? 0);
+  }
+  return {
+    language, pending: rows.length, missing: rows.length - outdated, outdated, blocks,
+    estimate: estimateLlm(blocks + rows.length, characters),
+    chapters: rows.map((r) => ({ chapterId: r.id as string, title: String(r.title), outdated: Number(r.approved_before) > 0 })),
+  };
 }
 
 export async function startChapterBatch(ctx: Ctx, input: { language?: unknown }, user: User) {
@@ -165,4 +183,75 @@ export async function cancelChapterBatch(ctx: Ctx, id: string, user: User) {
   await ctx.db.run('UPDATE chapter_translation_batches SET cancel_requested = 1 WHERE id = ?', id);
   await audit(ctx, user.id, 'translation.batch_cancel_requested', 'project', ctx.projectId, { batchId: id });
   return batchDto(await batchRow(ctx, id));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sammelfreigabe von Kapitelübersetzungen (ADR-085): vollständig übersetzte Entwürfe der aktuellen Fassung einer Sprache in
+// einem Schritt freigeben. Jede Übersetzung durchläuft die Regeln der Einzelfreigabe; zusätzlich gilt das Vier-Augen-Prinzip –
+// wer eine Übersetzung angelegt oder einen Absatz bearbeitet hat, gibt sie nicht im Stapel frei.
+
+type Blocked = 'incomplete' | 'issues' | 'no_title' | 'own_edit' | null;
+
+/**
+ * Personen, die an einer Übersetzung gearbeitet haben – aus dem unveränderlichen Audit-Protokoll (angelegt, KI-Lauf ausgelöst
+ * oder abgeschlossen, Titel gesetzt, Absatz bearbeitet), nicht nur aus dem jeweils letzten Bearbeiter eines Absatzes: sonst
+ * fiele eine frühere Bearbeitung heraus, sobald jemand anderes denselben Absatz später ändert.
+ */
+async function editorsOf(ctx: Ctx, translationId: string) {
+  const t = await ctx.db.get('SELECT created_by FROM translations WHERE id = ?', translationId);
+  const events = await ctx.db.all(
+    `SELECT DISTINCT actor FROM audit_events WHERE entity_type = 'translation' AND entity_id = ?
+       AND action IN ('translation.created', 'translation.block_edited', 'translation.title_set', 'translation.machine_requested', 'translation.machine_completed')`,
+    translationId,
+  );
+  const blocks = await ctx.db.all('SELECT DISTINCT updated_by FROM translation_blocks WHERE translation_id = ? AND updated_by IS NOT NULL', translationId);
+  return new Set([t?.created_by as string, ...events.map((r) => r.actor as string), ...blocks.map((r) => r.updated_by as string)].filter((x) => x && x !== 'system'));
+}
+
+/** Prüfliste je Sprache: aktuelle Entwürfe mit Stand und Grund, falls die angemeldete Person sie nicht im Stapel freigeben kann */
+export async function approvableTranslations(ctx: Ctx, lang: unknown, user: User) {
+  const language = await targetLanguage(ctx, lang);
+  const list = (await listTranslations(ctx)).filter((t) => t.language === language && t.status === 'draft' && !t.outdated);
+  const titles = new Map((await ctx.db.all('SELECT id, title FROM chapters WHERE project_id = ?', ctx.projectId)).map((c) => [c.id as string, String(c.title)]));
+  const out = [];
+  for (const t of list) {
+    const blocked: Blocked = t.translated < t.blocks ? 'incomplete' : t.flagged ? 'issues' : !t.title ? 'no_title' : (await editorsOf(ctx, t.id)).has(user.id) ? 'own_edit' : null;
+    out.push({ translationId: t.id, chapterId: t.chapterId, sourceTitle: titles.get(t.chapterId) ?? '', title: t.title, blocks: t.blocks, translated: t.translated, flagged: t.flagged, jobStatus: t.jobStatus, blocked });
+  }
+  return out.sort((a, b) => a.sourceTitle.localeCompare(b.sourceTitle, 'de'));
+}
+
+/** Ausgewählte Übersetzungen einer Sprache freigeben – jede einzeln; nicht freigebbare werden mit Begründung zurückgemeldet */
+export async function approveTranslations(ctx: Ctx, input: { language?: unknown; translationIds?: unknown; comment?: unknown }, user: User) {
+  const language = await targetLanguage(ctx, input.language);
+  const ids = input.translationIds;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 || ids.some((x) => typeof x !== 'string')) throw badRequest('translationIds muss eine Liste von 1 bis 200 Übersetzungs-IDs sein.');
+  const comment = typeof input.comment === 'string' ? input.comment.trim() : '';
+  if (!comment) throw badRequest('Die Freigabe benötigt einen Kommentar.');
+  const approved: string[] = [];
+  const skipped: { translationId: string; detail: string }[] = [];
+  for (const id of [...new Set(ids as string[])]) {
+    const t = await ctx.db.get('SELECT id, language FROM translations WHERE id = ? AND project_id = ?', id, ctx.projectId);
+    if (!t) {
+      skipped.push({ translationId: id, detail: `Übersetzung ${id} wurde nicht gefunden.` });
+      continue;
+    }
+    if (t.language !== language) {
+      skipped.push({ translationId: id, detail: 'Die Übersetzung gehört zu einer anderen Sprache.' });
+      continue;
+    }
+    if ((await editorsOf(ctx, id)).has(user.id)) {
+      skipped.push({ translationId: id, detail: 'Vier-Augen-Prinzip: Sie haben diese Übersetzung angelegt oder bearbeitet – die Freigabe übernimmt eine andere Person.' });
+      continue;
+    }
+    try {
+      await approveTranslation(ctx, id, { comment }, user.id);
+      approved.push(id);
+    } catch (e) {
+      if (!(e instanceof Problem)) throw e;
+      skipped.push({ translationId: id, detail: e.message });
+    }
+  }
+  if (approved.length) await audit(ctx, user.id, 'translation.bulk_approved', 'project', ctx.projectId, { language, approved: approved.length, skipped: skipped.length, comment });
+  return { language, approved, skipped };
 }

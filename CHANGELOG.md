@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.29.0 – Etappe 29 (04.12.2026)
+
+### Hinzugefügt
+- **Kapitelübersetzungen gesammelt freigeben (ADR-085):** Prüfliste je Sprache, Freigabe ausgewählter Entwürfe mit Kommentar; Regeln der Einzelfreigabe plus Vier-Augen-Prinzip.
+- **Übersetzungswunsch mit Termin (ADR-086):** optionales „benötigt bis“ in der Lesesprache; Wünsche mit Termin zuerst, überfällige hervorgehoben, auch in der Wochenübersicht.
+- **Aufwandsvorschau (ADR-087):** Absätze, Zeichen, geschätzte Token und – mit Preisangaben – Kosten vor Kapitel- und FAQ-Stapelübersetzungen.
+- Migration `037_translation_request_needed_by.sql`; Tests T-213, T-214, E2E T-239 (axe); Anforderungen NFR-72 … NFR-75.
+
+### Geändert
+- **Playwright 1.65.2 und axe 4.14 (ADR-088):** CI wieder auf `ubuntu-latest`; zugängliche Namen enthalten die sichtbare Beschriftung (WCAG 2.5.3) – „Notiz speichern: …“, „… übersetzen“ bei fehlender FAQ-Übersetzung.
+
+### Sicherheit
+- Abhängigkeiten aktualisiert, damit `npm audit` für Laufzeitpakete wieder ohne Befund ist: react-router-dom 7.18.7, glob, minimatch.
+- Vier-Augen-Prinzip der Kapitel-Sammelfreigabe prüft die Beteiligten anhand des Audit-Protokolls – frühere Bearbeitungen zählen auch, wenn der Absatz später überschrieben wurde (PR #31).
+
 ## 0.28.0 – Etappe 28 (29.11.2026)
 
 ### Hinzugefügt

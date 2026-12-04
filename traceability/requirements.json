@@ -827,5 +827,41 @@
     "documentation": [
       "docs/adr/ADR-084-faq-sammelfreigabe.md"
     ]
+  },
+  {
+    "id": "NFR-72",
+    "title": "Vollständig übersetzte Kapitelentwürfe einer Sprache gesammelt prüfen und mit Kommentar freigeben – Regeln der Einzelfreigabe plus Vier-Augen-Prinzip",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-085-kapitel-sammelfreigabe.md"
+    ]
+  },
+  {
+    "id": "NFR-73",
+    "title": "Übersetzungswunsch mit optionalem Termin; Sortierung nach Termin, überfällige Wünsche hervorgehoben, auch in der Wochenübersicht",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-086-wunsch-mit-termin.md"
+    ]
+  },
+  {
+    "id": "NFR-74",
+    "title": "Aufwandsvorschau (Umfang, Token, geschätzte Kosten) vor KI-Stapelübersetzungen",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-087-aufwandsvorschau.md"
+    ]
+  },
+  {
+    "id": "NFR-75",
+    "title": "E2E-Tests mit aktueller Playwright-Version auf dem aktuellen CI-Betriebssystem; Barrierefreiheitsprüfung mit axe 4.14 (WCAG 2.5.3)",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-088-playwright-1-65.md"
+    ]
   }
 ]

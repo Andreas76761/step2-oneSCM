@@ -86,3 +86,7 @@
 | [ADR-082](ADR-082-sprachnamen-grammatisch.md) | Sprachnamen grammatisch | akzeptiert, umgesetzt |
 | [ADR-083](ADR-083-kapitel-stapeluebersetzung.md) | Kapitel als Stapel übersetzen | akzeptiert, umgesetzt |
 | [ADR-084](ADR-084-faq-sammelfreigabe.md) | Sammelfreigabe übersetzter häufiger Fragen | akzeptiert, umgesetzt |
+| [ADR-085](ADR-085-kapitel-sammelfreigabe.md) | Sammelfreigabe von Kapitelübersetzungen | akzeptiert, umgesetzt |
+| [ADR-086](ADR-086-wunsch-mit-termin.md) | Übersetzungswunsch mit Termin | akzeptiert, umgesetzt |
+| [ADR-087](ADR-087-aufwandsvorschau.md) | Aufwandsvorschau für KI-Stapelaufträge | akzeptiert, umgesetzt |
+| [ADR-088](ADR-088-playwright-1-65.md) | Playwright 1.65 und axe 4.14 | akzeptiert, umgesetzt |
