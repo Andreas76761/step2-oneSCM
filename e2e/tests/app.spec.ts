@@ -1957,3 +1957,55 @@ test('[T-239] Kapitel-Sammelfreigabe mit Kommentar, Aufwandsvorschau der Stapel�
   await expect(wishes.getByRole('row').nth(1)).toContainText('E2E Wareneingang prüfen');
   expect(await axe()).toEqual([]);
 });
+
+test('[T-240] Wünsche filtern (mit Termin, überfällig), tatsächlicher Verbrauch nach dem Kapitel-Stapel, Aufwand vor KI-Umformulierung und KI-Stilkorrektur', async ({ page, request }) => {
+  const { default: AxeBuilder } = await import('@axe-core/playwright');
+  const axe = async () => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+  const red = { 'X-User-Id': 'u-redaktion' };
+  expect((await request.patch('/api/v1/projects/p_default', { headers: { 'X-User-Id': 'u-admin' }, data: { languages: ['en', 'pl', 'nl'] } })).ok()).toBe(true);
+  const c = await (await request.post('/api/v1/chapter-assistant', { headers: red, data: {
+    title: 'E2E Versand vorbereiten', purpose: 'Mit dieser Anleitung bereiten Sie einen Versand vor.', steps: ['Öffnen Sie **Versand**', 'Klicken Sie auf **Vorbereiten**'], result: 'Erledigt.',
+  } })).json();
+  await request.post(`/api/v1/chapter-versions/${c.versionId}/submit`, { headers: red, data: {} });
+  await request.post(`/api/v1/chapter-versions/${c.versionId}/approve`, { headers: { 'X-User-Id': 'u-freigabe' }, data: { comment: 'ok' } });
+  const due = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  expect((await request.post('/api/v1/reader/translation-requests', { headers: { 'X-User-Id': 'u-leser' }, data: { chapterId: c.chapterId, language: 'nl', neededBy: due } })).ok()).toBe(true);
+
+  // Wünsche filtern
+  await page.goto('/uebersetzungen');
+  const wishes = page.locator('.card', { hasText: 'Gewünschte Übersetzungen' });
+  await wishes.getByLabel('Termin').selectOption('dated');
+  await expect(wishes.getByRole('row', { name: /E2E Versand vorbereiten/ })).toBeVisible();
+  await wishes.getByLabel('Termin').selectOption('overdue');
+  await expect(wishes.getByText('Keine Wünsche für diese Auswahl.')).toBeVisible();
+  await wishes.getByLabel('Termin').selectOption('all');
+  await wishes.getByLabel('Sprache').selectOption('nl');
+  await expect(wishes.getByRole('row', { name: /E2E Versand vorbereiten/ })).toBeVisible();
+  expect(await axe()).toEqual([]);
+
+  // Kapitel-Stapel Niederländisch: danach Verbrauch neben der Schätzung
+  const batch = page.locator('.card', { hasText: 'Kapitel als Stapel übersetzen' });
+  await batch.getByLabel('Sprache').selectOption('nl');
+  await batch.getByRole('button', { name: /Kapitel mit KI vorübersetzen/ }).click();
+  await expect(batch.getByRole('status', { name: 'Stand der Kapitel-Übersetzung Niederländisch' })).toContainText('abgeschlossen', { timeout: 60_000 });
+  await expect(batch.getByText(/Verbrauch: [\d.]+ Token Eingabe und [\d.]+ Token Ausgabe \(geschätzt: [\d.]+ \/ [\d.]+\)/)).toBeVisible();
+  expect(await axe()).toEqual([]);
+
+  // Werkstatt: Aufwand vor der KI-Umformulierung des Kapitels und vor der KI-Stilkorrektur
+  // eigener, bearbeitbarer Entwurf (unabhängig von anderen Tests)
+  const draft = await (await request.post('/api/v1/chapter-assistant', { headers: red, data: {
+    title: 'E2E Versand abschließen', purpose: 'Mit dieser Anleitung schließen Sie einen Versand ab.', steps: ['Öffnen Sie **Versand**', 'Klicken Sie auf **Abschließen**'], result: 'Erledigt.',
+  } })).json();
+  await page.goto(`/werkstatt/${draft.chapterId}`);
+  await page.getByRole('button', { name: '✨ Kapitel umformulieren' }).click();
+  const panel = page.getByRole('region', { name: 'KI-Umformulierung des Kapitels' });
+  // Assistenten-Kapitel haben keine Absätze aus Quelltexten: Hinweis statt Start
+  await expect(panel.getByText(/Keine geeigneten Absätze: umformuliert werden nur Absätze, die aus einem Quelltext stammen/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Vorschläge für alle Absätze anfordern' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: '🖋️ Stil korrigieren' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Schreibstil: Kapitel automatisch korrigieren' });
+  await expect(dlg.getByText(/Aufwand: KI-Varianten: \d+ Absätze/)).toBeVisible();
+  expect(await axe()).toEqual([]);
+});

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.30.0 – Etappe 30 (08.12.2026)
+
+### Hinzugefügt
+- **Termin-Erinnerung (ADR-089):** stündlicher Job erinnert die Redaktion vor bzw. nach einem Wunschtermin, solange die Übersetzung nicht freigegeben ist – einmal je Termin, erneut bei früherem Termin.
+- **Filter der Wunschliste (ADR-089):** nach Sprache und Termin (mit Termin, überfällig), auch per API (`language`, `due`); Link „überfällig“ aus der Wochenübersicht.
+- **Tatsächliche Nutzung (ADR-090):** Kapitel- und FAQ-Stapel zählen die Token laut Anbieter; Anzeige „Verbrauch … (geschätzt …) · Kosten“ neben der gespeicherten Schätzung, auch bei der KI-Umformulierung ganzer Kapitel.
+- **Aufwand vor der Umformulierung (ADR-090):** Vorschau vor der KI-Umformulierung eines Kapitels und vor der KI-Stapelkorrektur des Schreibstils.
+- Migration `038_usage_reminders.sql`; Tests T-215, T-216, E2E T-240 (axe); Anforderungen NFR-76 … NFR-79.
+
+### Geändert
+- KI-Umformulierung eines Kapitels ohne geeignete Absätze (z. B. aus dem Kapitel-Assistenten): Hinweis statt Start-Knopf, der nur mit einem Fehler enden würde.
+
 ## 0.29.0 – Etappe 29 (04.12.2026)
 
 ### Hinzugefügt

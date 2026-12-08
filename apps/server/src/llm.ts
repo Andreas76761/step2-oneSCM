@@ -151,7 +151,9 @@ export class DemoProvider implements LlmProvider {
         const marker = s.text.match(/^\s*(?:\d+\.|[-*])\s+/)?.[0] ?? '';
         return { text: `${marker}${tag} ${s.text.slice(marker.length)}`, sources: [s.n] };
       });
-      return { text: JSON.stringify({ sentences }), usage: { inputTokens: 0, outputTokens: 0 } };
+      // geschätzter Verbrauch (≈ 4 Zeichen je Token), damit die Nutzungsanzeige auch im Demo-Betrieb Werte zeigt (ADR-090)
+      const text = JSON.stringify({ sentences });
+      return { text, usage: { inputTokens: Math.ceil(((req.system ?? '').length + req.user.length) / 4), outputTokens: Math.ceil(text.length / 4) } };
     }
     const parts = data.blockType === 'list'
       ? data.paragraph.split('\n').map((l) => l.trim()).filter(Boolean)

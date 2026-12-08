@@ -13,7 +13,8 @@ import { userOf } from './helpers.js';
 export function translationRoutes(app: FastifyInstance, _ctx: Ctx) {
   app.get('/languages', async (req) => (userOf(req.ctx, req), { ...languageInfo(), projectLanguages: await projectLanguages(req.ctx) }));
   // gewünschte Übersetzungen aus der Leseransicht, meistgewünschte zuerst (ADR-075)
-  app.get<{ Querystring: { all?: string } }>('/translation-requests', async (req) => (userOf(req.ctx, req), listTranslationRequests(req.ctx, req.query.all === 'true')));
+  app.get<{ Querystring: { all?: string; language?: string; due?: string } }>('/translation-requests', async (req) => (userOf(req.ctx, req),
+    listTranslationRequests(req.ctx, req.query.all === 'true', { language: req.query.language || undefined, due: (req.query.due || undefined) as any })));
   // Kapitel als Stapel übersetzen (ADR-083)
   app.get<{ Querystring: { language?: string } }>('/translation-batches', async (req) => (userOf(req.ctx, req), listChapterBatches(req.ctx, req.query.language || undefined)));
   app.get<{ Querystring: { language?: string } }>('/translation-batches/preview', async (req) => (userOf(req.ctx, req), chapterBatchPreview(req.ctx, req.query.language)));

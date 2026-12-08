@@ -161,6 +161,17 @@ Umfang vom Auftraggeber am 24.09.2026 festgelegt: einklappbare Navigation mit St
 | Stammdaten (NFR-19) | ✅ Gliederungen je Variante mit Versionen, Upload/Export; Abkürzungen, Glossar, Bildverzeichnis, FAQ, Planung ([ADR-032](adr/ADR-032-stammdaten-gliederungen.md)) |
 | Draft Manual (NFR-20) | ✅ Zuordnung automatisch/manuell, Kennzeichnung Dopplung/Lücke/Widerspruch/Warnung, Export ([ADR-033](adr/ADR-033-draft-manual.md)) |
 
+## 1.32 Stand nach Etappe 30 (08.12.2026)
+
+Umfang vom Auftraggeber am 07.12.2026 festgelegt: Termin-Erinnerung, Filter überfällig, Aufwand für Umformulierung, Ist-Nutzung nach Stapel.
+
+| Punkt | Ergebnis |
+|---|---|
+| Termin-Erinnerung (NFR-76) | ✅ stündlicher Job, Vorlauf 3 Tage, einmal je Termin ([ADR-089](adr/ADR-089-termin-erinnerung-filter.md)) |
+| Filter überfällig (NFR-77) | ✅ Sprache und Termin, API und Oberfläche ([ADR-089](adr/ADR-089-termin-erinnerung-filter.md)) |
+| Aufwand für Umformulierung (NFR-78) | ✅ Vorschau vor KI-Umformulierung und KI-Stilkorrektur ([ADR-090](adr/ADR-090-tatsaechliche-nutzung.md)) |
+| Ist-Nutzung nach Stapel (NFR-79) | ✅ Token und Kosten neben der Schätzung ([ADR-090](adr/ADR-090-tatsaechliche-nutzung.md)) |
+
 ## 1.31 Stand nach Etappe 29 (04.12.2026)
 
 Umfang vom Auftraggeber am 04.12.2026 festgelegt: Kapitel-Sammelfreigabe, Wunsch mit Dringlichkeit, Playwright aktualisieren, Aufwandsvorschau KI.

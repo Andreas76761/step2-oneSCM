@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, del, mediaUrl, patch, post, put } from '../api';
 import { Card, Empty, ErrorBox, Md, Page, errorText, useApp, useLoad } from '../components/ui';
 import { createRenditionFor } from '../images';
-import { EstimateLine } from '../components/EstimateLine';
+import { EstimateLine, UsageLine } from '../components/EstimateLine';
 
 function useCanEdit() {
   const me = useLoad<any>('/me');
@@ -546,6 +546,7 @@ function FaqBatchCard({ languages, entries, rev, onChanged }: { languages: strin
           )}
         </div>
       )}
+      {last && !running && <UsageLine usage={last.usage} estimate={last.estimate} />}
     </Card>
   );
 }

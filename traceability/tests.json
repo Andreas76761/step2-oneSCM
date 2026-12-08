@@ -1564,5 +1564,36 @@
       "NFR-74",
       "NFR-75"
     ]
+  },
+  {
+    "id": "T-215",
+    "title": "Termin-Erinnerung an die Redaktion (einmal je Termin, erneut bei früherem Termin, überschritten); Filter der Wunschliste",
+    "file": "apps/server/test/stage30.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-76",
+      "NFR-77"
+    ]
+  },
+  {
+    "id": "T-216",
+    "title": "Tatsächliche Nutzung neben der Schätzung nach Kapitel- und FAQ-Stapel; Aufwandsvorschau der KI-Umformulierung und der KI-Stapelkorrektur",
+    "file": "apps/server/test/stage30.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-78",
+      "NFR-79"
+    ]
+  },
+  {
+    "id": "T-240",
+    "title": "Wünsche filtern, tatsächlicher Verbrauch nach dem Kapitel-Stapel, Aufwand vor KI-Umformulierung und KI-Stilkorrektur (Browser, axe)",
+    "file": "e2e/tests/app.spec.ts",
+    "level": "e2e",
+    "requirements": [
+      "NFR-77",
+      "NFR-78",
+      "NFR-79"
+    ]
   }
 ]

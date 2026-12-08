@@ -863,5 +863,41 @@
     "documentation": [
       "docs/adr/ADR-088-playwright-1-65.md"
     ]
+  },
+  {
+    "id": "NFR-76",
+    "title": "Erinnerung an die Redaktion vor bzw. nach einem Wunschtermin, solange die Übersetzung nicht freigegeben ist – einmal je Termin",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-089-termin-erinnerung-filter.md"
+    ]
+  },
+  {
+    "id": "NFR-77",
+    "title": "Übersetzungswünsche nach Sprache und Termin filtern (mit Termin, überfällig)",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-089-termin-erinnerung-filter.md"
+    ]
+  },
+  {
+    "id": "NFR-78",
+    "title": "Aufwandsvorschau vor der KI-Umformulierung ganzer Kapitel und der KI-Stapelkorrektur des Schreibstils",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-090-tatsaechliche-nutzung.md"
+    ]
+  },
+  {
+    "id": "NFR-79",
+    "title": "Tatsächliche KI-Nutzung (Token, Kosten) neben der Schätzung nach Stapelaufträgen",
+    "priority": "P2",
+    "idStatus": "decided",
+    "documentation": [
+      "docs/adr/ADR-090-tatsaechliche-nutzung.md"
+    ]
   }
 ]

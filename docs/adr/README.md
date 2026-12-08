@@ -90,3 +90,5 @@
 | [ADR-086](ADR-086-wunsch-mit-termin.md) | Übersetzungswunsch mit Termin | akzeptiert, umgesetzt |
 | [ADR-087](ADR-087-aufwandsvorschau.md) | Aufwandsvorschau für KI-Stapelaufträge | akzeptiert, umgesetzt |
 | [ADR-088](ADR-088-playwright-1-65.md) | Playwright 1.65 und axe 4.14 | akzeptiert, umgesetzt |
+| [ADR-089](ADR-089-termin-erinnerung-filter.md) | Termin-Erinnerung und Filter der Übersetzungswünsche | akzeptiert, umgesetzt |
+| [ADR-090](ADR-090-tatsaechliche-nutzung.md) | Tatsächliche KI-Nutzung und Aufwandsvorschau der Umformulierung | akzeptiert, umgesetzt |

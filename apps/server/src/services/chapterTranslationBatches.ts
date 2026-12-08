@@ -6,7 +6,7 @@ import { json, newId, now, parseJson, type Row } from '../db.js';
 import { LANGUAGES } from '../domain/translate.js';
 import { badRequest, conflict, notFound, Problem } from '../problem.js';
 import { projectNotice } from './collaboration.js';
-import { estimateLlm } from './llmEstimate.js';
+import { actualUsage, estimateLlm } from './llmEstimate.js';
 import { approveTranslation, createTranslation, listTranslations, projectLanguages, runMachineTranslation, TRANSLATABLE } from './translations.js';
 
 const isUniqueViolation = (e: any) => e?.code === '23505' || /UNIQUE constraint failed/i.test(String(e?.message));
@@ -16,6 +16,8 @@ function batchDto(b: Row) {
     id: b.id as string, language: b.language as string, languageName: LANGUAGES[b.language as string] ?? String(b.language), status: b.status as string,
     total: Number(b.total), done: Number(b.done), translated: Number(b.translated), flagged: Number(b.flagged), skipped: Number(b.skipped), failed: Number(b.failed),
     translationIds: parseJson<string[]>(b.translation_ids, []), error: (b.error as string | null) ?? null, cancelRequested: !!b.cancel_requested,
+    // Schätzung beim Start und tatsächlicher Verbrauch laut Anbieter (ADR-090)
+    estimate: parseJson<Record<string, unknown> | null>(b.estimate, null), usage: actualUsage(Number(b.input_tokens ?? 0), Number(b.output_tokens ?? 0)),
     createdBy: b.created_by as string, createdAt: b.created_at as string, finishedAt: (b.finished_at as string | null) ?? null,
   };
 }
@@ -76,12 +78,13 @@ export async function startChapterBatch(ctx: Ctx, input: { language?: unknown },
   if (running) throw conflict('Für diese Sprache läuft bereits eine Stapelübersetzung.', { batchId: running.id });
   const pending = await pendingChapters(ctx, language);
   if (!pending.length) throw new Problem(422, 'Unprocessable Content', 'Alle freigegebenen Kapitel haben in dieser Sprache bereits eine Übersetzung der aktuellen Fassung.');
+  const { estimate } = await chapterBatchPreview(ctx, language);
   const id = newId('ctb');
   try {
     await ctx.db.tx(async () => {
       await ctx.db.run(
-        "INSERT INTO chapter_translation_batches (id, project_id, language, status, total, chapter_ids, created_by, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)",
-        id, ctx.projectId, language, pending.length, json(pending.map((r) => r.id)), user.id, now(),
+        "INSERT INTO chapter_translation_batches (id, project_id, language, status, total, chapter_ids, estimate, created_by, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+        id, ctx.projectId, language, pending.length, json(pending.map((r) => r.id)), json(estimate), user.id, now(),
       );
       await ctx.jobs.enqueue('chapter-translate-batch', { batchId: id });
       await audit(ctx, user.id, 'translation.batch_started', 'project', ctx.projectId, { batchId: id, language, chapters: pending.length, provider: ctx.llm!.id, model: ctx.llm!.model });
@@ -130,7 +133,8 @@ export async function runChapterBatch(ctx: Ctx, batchId: string) {
       if (!resumed) await db.run('UPDATE chapter_translation_batches SET translation_ids = ? WHERE id = ?', json([...owned, tid]), batchId);
       // direkt im Auftrag (kein weiterer Job je Kapitel): offene Absätze und Titel vorübersetzen
       await db.run("UPDATE translations SET job_status = 'queued', job_error = NULL WHERE id = ?", tid);
-      await runMachineTranslation(ctx, tid, actor);
+      const used = await runMachineTranslation(ctx, tid, actor);
+      await db.run('UPDATE chapter_translation_batches SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE id = ?', used.inputTokens, used.outputTokens, batchId);
       const s = await db.get<{ total: number; done: number; flagged: number }>(
         "SELECT COUNT(*) AS total, SUM(CASE WHEN text IS NOT NULL THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN issues <> '[]' THEN 1 ELSE 0 END) AS flagged FROM translation_blocks WHERE translation_id = ?", tid,
       );
@@ -145,7 +149,7 @@ export async function runChapterBatch(ctx: Ctx, batchId: string) {
   const status = aborted === 'cancelled' ? 'cancelled' : aborted ? 'failed' : 'completed';
   await db.run('UPDATE chapter_translation_batches SET status = ?, error = ?, finished_at = ? WHERE id = ?', status, aborted && aborted !== 'cancelled' ? aborted : null, now(), batchId);
   const final = batchDto(await batchRow(ctx, batchId));
-  await audit(ctx, actor, `translation.batch_${status}`, 'project', ctx.projectId, { batchId, language: lang, translated: final.translated, flagged: final.flagged, skipped: final.skipped, failed: final.failed });
+  await audit(ctx, actor, `translation.batch_${status}`, 'project', ctx.projectId, { batchId, language: lang, translated: final.translated, flagged: final.flagged, skipped: final.skipped, failed: final.failed, inputTokens: final.usage.inputTokens, outputTokens: final.usage.outputTokens });
   const parts = [`${final.translated} vollständig übersetzt`];
   if (final.flagged) parts.push(`${final.flagged} mit Prüfbefund oder offenen Absätzen`);
   if (final.failed) parts.push(`${final.failed} fehlgeschlagen`);

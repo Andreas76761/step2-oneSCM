@@ -5,7 +5,9 @@ import { json, newId, now, parseJson } from '../db.js';
 import { detectPrivacy } from '../domain/privacy.js';
 import { sha256 } from '../domain/similarity.js';
 import { analyzeStyle, autoFix, PRESENT_RULES, RULE_LABEL, STYLE_RULES, type StylePhrase, type StyleRule } from '../domain/style.js';
+import { REWRITABLE_KINDS } from '../domain/rewrite.js';
 import { LlmError } from '../llm.js';
+import { estimateLlm } from './llmEstimate.js';
 import { badRequest, Problem, unprocessable } from '../problem.js';
 import { getChapterVersion, patchBlock } from './chapters.js';
 import { mapHeader, parseCsv } from '../domain/tabular.js';
@@ -366,6 +368,13 @@ export async function styleHistory(ctx: Ctx, q: { chapterId?: string; days?: num
  * mit `apply` werden die gewählten Absätze über die normale Absatzbearbeitung gespeichert – nur, wenn ihre Version noch der
  * Vorschau entspricht; gesperrte oder zwischenzeitlich geänderte Absätze werden übersprungen und gemeldet.
  */
+/** Aufwandsvorschau der KI-Stapelkorrektur (ADR-087): ein Aufruf je umformulierbarem, nicht gesperrtem Absatz ohne Bild */
+export async function rewriteEstimate(ctx: Ctx, versionId: string) {
+  const v = await getChapterVersion(ctx, versionId);
+  const blocks = v.sections.flatMap((s) => s.blocks).filter((b) => REWRITABLE_KINDS.includes(b.kind) && b.mode !== 'locked' && !b.text.includes('](media:'));
+  return { blocks: blocks.length, estimate: estimateLlm(blocks.length, blocks.reduce((n, b) => n + b.text.length, 0), 300) };
+}
+
 export async function autofixChapterVersion(ctx: Ctx, versionId: string, input: { apply?: unknown; blocks?: unknown }, actor: string) {
   const v = await getChapterVersion(ctx, versionId);
   const opts = await options(ctx);

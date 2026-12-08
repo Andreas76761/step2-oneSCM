@@ -6,6 +6,7 @@ import {
   Modal, activatable,
 } from '../components/ui';
 import { DiagramStudio } from '../components/DiagramStudio';
+import { EstimateLine, UsageLine } from '../components/EstimateLine';
 import { MarkedText, SentenceEditor, type Analysis } from './Style';
 import { SourceViewer } from './Sources';
 import { DiscussionPanel } from './Discussion';
@@ -303,6 +304,8 @@ function BlockCard({ block: b, editable, selected, onSelect, prev, next, llm, on
 function StyleBatch({ version, llm, onClose, onChanged }: { version: any; llm: any; onClose: () => void; onChanged: () => void }) {
   const { notify } = useApp();
   const [mode, setMode] = useState<'rules' | 'professional' | 'present'>('rules');
+  // Aufwandsvorschau der KI-Varianten (ADR-087), bevor sie gewählt werden
+  const estimate = useLoad<any>(llm?.enabled ? `/style/chapter-versions/${version.id}/rewrite-estimate` : null, [version.id, llm?.enabled]);
   const [items, setItems] = useState<any[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -380,6 +383,7 @@ function StyleBatch({ version, llm, onClose, onChanged }: { version: any; llm: a
         {llm?.enabled && <button className={`chip${mode === 'professional' ? ' active' : ''}`} aria-pressed={mode === 'professional'} disabled={!!progress} onClick={() => setMode('professional')}>✨ KI: professionell umformulieren</button>}
         {llm?.enabled && <button className={`chip${mode === 'present' ? ' active' : ''}`} aria-pressed={mode === 'present'} disabled={!!progress} onClick={() => setMode('present')}>✨ KI: ins Präsens</button>}
       </div>
+      {llm?.enabled && mode === 'rules' && estimate.data && estimate.data.blocks > 0 && <EstimateLine estimate={estimate.data.estimate} unit={`KI-Varianten: ${estimate.data.blocks} Absätze`} />}
       {progress && (
         <div role="status">
           <p className="small">KI formuliert Absatz {Math.min(progress.done + 1, progress.total)} von {progress.total} …</p>
@@ -419,6 +423,7 @@ function ChapterRewrite({ version: v, llm, editable, open, onClose, onChanged }:
   const batches = useLoad<any[]>(`/chapter-versions/${v.id}/rewrite-jobs`, [v.id]);
   const proposals = useLoad<any[]>(`/chapter-versions/${v.id}/rewrite-proposals`, [v.id, JSON.stringify(v.sections.map((s: any) => s.blocks.map((b: any) => b.versionNo)))]);
   const [instructions, setInstructions] = useState('');
+  const preview = useLoad<any>(open && editable ? `/chapter-versions/${v.id}/rewrite-jobs/preview` : null, [v.id, open, editable]);
   const latest = batches.data?.[0];
   const running = latest && ['queued', 'processing'].includes(latest.status);
   useEffect(() => {
@@ -461,9 +466,12 @@ function ChapterRewrite({ version: v, llm, editable, open, onClose, onChanged }:
       {open && !running && editable && (
         <div className="form-row">
           <label>Hinweis an die KI (optional) <input value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="z. B. kürzer, einfache Sprache" /></label>
-          <button className="btn primary" onClick={start}>Vorschläge für alle Absätze anfordern</button>
+          <button className="btn primary" disabled={preview.data?.blocks === 0} onClick={start}>Vorschläge für alle Absätze anfordern</button>
         </div>
       )}
+      {open && !running && editable && preview.data && (preview.data.blocks > 0
+        ? <EstimateLine estimate={preview.data.estimate} unit={`${preview.data.blocks} Absätze mit Quelltext`} />
+        : <p className="small muted">Keine geeigneten Absätze: umformuliert werden nur Absätze, die aus einem Quelltext stammen, nicht gesperrt sind und keinen offenen Vorschlag haben. Für einzelne Absätze hilft „Stil korrigieren“.</p>)}
       {latest && (
         <div className="batch-status">
           <progress max={latest.total || 1} value={latest.done} aria-label="Fortschritt der Umformulierung" />
@@ -476,6 +484,7 @@ function ChapterRewrite({ version: v, llm, editable, open, onClose, onChanged }:
           {latest.error && <span className="small sev-text">{latest.error}</span>}
         </div>
       )}
+      {latest && !running && <UsageLine usage={latest.usage} estimate={latest.estimate} />}
       {list.length > 0 && (
         <>
           <div className="card-head">

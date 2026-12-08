@@ -5,6 +5,7 @@ import { newId, now, type Row } from '../db.js';
 import { REWRITABLE_KINDS } from '../domain/rewrite.js';
 import { conflict, notFound, Problem } from '../problem.js';
 import { assertEditable } from './chapters.js';
+import { actualUsage, estimateLlm } from './llmEstimate.js';
 import { acceptProposal, isSourceDerived, proposeRewrite, withText } from './rewrite.js';
 
 const isUniqueViolation = (e: any) => e?.code === '23505' || /UNIQUE constraint failed/i.test(String(e?.message));
@@ -15,6 +16,8 @@ function batchDto(b: Row) {
     total: b.total, done: b.done, valid: b.valid, invalid: b.invalid, skipped: b.skipped, failed: b.failed,
     inputTokens: b.input_tokens, outputTokens: b.output_tokens, error: b.error ?? null, cancelRequested: !!b.cancel_requested,
     createdBy: b.created_by, createdAt: b.created_at, finishedAt: b.finished_at ?? null,
+    // Schätzung beim Start und tatsächliche Kosten (ADR-090)
+    estimate: b.estimate ? JSON.parse(b.estimate) : null, usage: actualUsage(Number(b.input_tokens ?? 0), Number(b.output_tokens ?? 0)),
   };
 }
 
@@ -40,6 +43,20 @@ async function eligibleBlocks(ctx: Ctx, versionId: string) {
   return out;
 }
 
+/**
+ * Aufwandsvorschau (ADR-087/ADR-090): geeignete Absätze und geschätzte Token. Der Prompt einer Umformulierung enthält Absatz
+ * und Quelltexte, daher doppelte Zeichenzahl und ein größerer fester Anteil je Aufruf.
+ */
+export async function batchPreview(ctx: Ctx, versionId: string) {
+  const ids = await eligibleBlocks(ctx, versionId);
+  let characters = 0;
+  if (ids.length) {
+    const r = await ctx.db.get(`SELECT SUM(LENGTH(text)) AS n FROM content_blocks WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
+    characters = Number(r?.n ?? 0) * 2;
+  }
+  return { blocks: ids.length, estimate: estimateLlm(ids.length, characters, 400) };
+}
+
 export async function startBatch(ctx: Ctx, versionId: string, input: { instructions?: string }, actor: string) {
   if (!ctx.llm) throw new Problem(503, 'Service Unavailable', 'KI-Umformulierung ist nicht eingerichtet (LLM_PROVIDER).');
   await assertEditable(ctx, versionId);
@@ -47,12 +64,13 @@ export async function startBatch(ctx: Ctx, versionId: string, input: { instructi
   if (running) throw conflict('Für diese Version läuft bereits eine Umformulierung.', { batchId: running.id });
   const blocks = await eligibleBlocks(ctx, versionId);
   if (!blocks.length) throw new Problem(422, 'Unprocessable Content', 'Keine geeigneten Absätze (mit Quelle, nicht gesperrt, ohne offenen Vorschlag).');
+  const { estimate } = await batchPreview(ctx, versionId);
   const id = newId('rwb');
   try {
     await ctx.db.tx(async () => {
       await ctx.db.run(
-        "INSERT INTO rewrite_batches (id, chapter_version_id, status, instructions, total, created_by, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?)",
-        id, versionId, input.instructions?.trim().slice(0, 500) || null, blocks.length, actor, now(),
+        "INSERT INTO rewrite_batches (id, chapter_version_id, status, instructions, total, estimate, created_by, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?)",
+        id, versionId, input.instructions?.trim().slice(0, 500) || null, blocks.length, JSON.stringify(estimate), actor, now(),
       );
       await ctx.jobs.enqueue('rewrite-batch', { batchId: id });
       await audit(ctx, actor, 'rewrite.batch_started', 'chapter_version', versionId, { batchId: id, blocks: blocks.length, provider: ctx.llm!.id, model: ctx.llm!.model });

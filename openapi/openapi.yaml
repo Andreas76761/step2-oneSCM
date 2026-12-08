@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: oneSCM Handbook Studio API
-  version: 0.29.0
+  version: 0.30.0
   description: |
     Revisionssichere Erstellung rollen- und spartenspezifischer Benutzerhandbücher aus Markdown-Quellen.
     Jede Operation referenziert über `x-requirements` die zugehörigen User Stories (US-020).
@@ -1331,6 +1331,18 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '204': { description: entfernt }
         '404': { $ref: '#/components/responses/Problem' }
+  /chapter-versions/{versionId}/rewrite-jobs/preview:
+    get:
+      operationId: previewRewriteJob
+      summary: 'Aufwandsvorschau der KI-Umformulierung eines Kapitels: geeignete Absätze und geschätzte Token/Kosten (Berechtigung edit, ADR-090)'
+      tags: [Kapitel]
+      x-requirements: [NFR-78]
+      x-extension: true
+      parameters: [{ name: versionId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ blocks, estimate: { calls, characters, inputTokens, outputTokens, estimatedCost, currency } }' }
+        '403': { $ref: '#/components/responses/Problem' }
   /chapter-versions/{versionId}/rewrite-jobs:
     post:
       operationId: startChapterRewrite
@@ -2517,6 +2529,18 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '422': { description: 'Übertragung an externen KI-Dienst gesperrt (personenbezogene Daten)' }
         '502': { description: 'KI-Dienst nicht verfügbar oder Antwort unbrauchbar' }
+  /style/chapter-versions/{versionId}/rewrite-estimate:
+    get:
+      operationId: styleRewriteEstimate
+      summary: 'Aufwandsvorschau der KI-Stapelkorrektur Schreibstil: umformulierbare Absätze und geschätzte Token/Kosten (Berechtigung edit, ADR-090)'
+      tags: [Kapitel]
+      x-requirements: [NFR-78]
+      x-extension: true
+      parameters: [{ name: versionId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ blocks, estimate: { calls, characters, inputTokens, outputTokens, estimatedCost, currency } }' }
+        '403': { $ref: '#/components/responses/Problem' }
   /style/chapter-versions/{versionId}:
     get:
       operationId: checkChapterVersionStyle
@@ -3434,14 +3458,14 @@ paths:
   /translation-batches/{batchId}:
     get:
       operationId: getChapterTranslationBatch
-      summary: 'Stand einer Kapitel-Stapelübersetzung (ADR-083)'
+      summary: 'Stand einer Kapitel-Stapelübersetzung mit Schätzung und tatsächlicher Nutzung (ADR-083, ADR-090)'
       tags: [Kapitel]
-      x-requirements: [NFR-70]
+      x-requirements: [NFR-70, NFR-79]
       x-extension: true
       parameters: [{ name: batchId, in: path, required: true, schema: { type: string } }]
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ id, language, languageName, status, total, done, translated, flagged, skipped, failed, translationIds, error, cancelRequested, createdBy, createdAt, finishedAt }' }
+        '200': { description: '{ id, language, languageName, status, total, done, translated, flagged, skipped, failed, translationIds, error, cancelRequested, createdBy, createdAt, finishedAt, estimate, usage: { inputTokens, outputTokens, cost, currency } (ADR-090) }' }
         '404': { $ref: '#/components/responses/Problem' }
   /translation-batches/{batchId}/cancel:
     post:
@@ -3461,13 +3485,16 @@ paths:
       operationId: listTranslationRequests
       summary: 'Gewünschte Übersetzungen je Kapitel und Sprache – mit Termin zuerst, sonst meistgewünschte –, mit Begründungen ohne Namen; erledigte nur mit all=true (ADR-075, ADR-080, ADR-086)'
       tags: [Kapitel]
-      x-requirements: [NFR-62, NFR-67, NFR-73]
+      x-requirements: [NFR-62, NFR-67, NFR-73, NFR-77]
       x-extension: true
       parameters:
         - { name: all, in: query, schema: { type: boolean, default: false } }
+        - { name: language, in: query, description: 'nur diese Sprache (ADR-089)', schema: { type: string } }
+        - { name: due, in: query, description: 'Termin-Filter (ADR-089)', schema: { type: string, enum: [all, dated, overdue], default: all } }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '200': { description: '[{ chapterId, title, language, languageName, count, firstRequestedAt, lastRequestedAt, state: missing | outdated | in_progress | done, reasons: [{ text, requestedAt }], neededBy, overdue }] – Wünsche mit Termin zuerst (ADR-086)' }
+        '400': { $ref: '#/components/responses/Problem' }
   /reader/visits:
     post:
       operationId: recordReaderVisit
@@ -3786,14 +3813,14 @@ paths:
   /faq/translation-batches/{batchId}:
     get:
       operationId: getFaqTranslationBatch
-      summary: 'Stand eines FAQ-Übersetzungsauftrags (ADR-079)'
+      summary: 'Stand eines FAQ-Übersetzungsauftrags mit Schätzung und tatsächlicher Nutzung (ADR-079, ADR-090)'
       tags: [Stammdaten]
-      x-requirements: [NFR-66]
+      x-requirements: [NFR-66, NFR-79]
       x-extension: true
       parameters: [{ name: batchId, in: path, required: true, schema: { type: string } }]
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '200': { description: '{ id, language, languageName, status, total, done, translated, flagged, skipped, failed, error, cancelRequested, createdBy, createdAt, finishedAt }' }
+        '200': { description: '{ id, language, languageName, status, total, done, translated, flagged, skipped, failed, error, cancelRequested, createdBy, createdAt, finishedAt, estimate, usage: { inputTokens, outputTokens, cost, currency } (ADR-090) }' }
         '404': { $ref: '#/components/responses/Problem' }
   /faq/translation-batches/{batchId}/cancel:
     post:

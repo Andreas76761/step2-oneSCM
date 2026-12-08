@@ -7,7 +7,7 @@ import { detectPrivacy } from '../domain/privacy.js';
 import { buildTranslatePrompt, checkTranslation, LANGUAGES, parseTranslateResponse, splitSentences, TRANSLATION_ISSUE_LABELS, type TranslationIssue } from '../domain/translate.js';
 import { badRequest, conflict, notFound, Problem } from '../problem.js';
 import { projectNotice } from './collaboration.js';
-import { estimateLlm } from './llmEstimate.js';
+import { actualUsage, addUsage, estimateLlm } from './llmEstimate.js';
 
 /** Fingerabdruck der deutschen Quelle: ändert sich Frage oder Antwort, ist die Übersetzung veraltet */
 export const faqHash = (question: string, answer: string) => createHash('sha256').update(`${question}\u0000${answer}`).digest('hex').slice(0, 32);
@@ -114,8 +114,11 @@ async function machineTranslate(ctx: Ctx, source: Row, lang: string, userId: str
   // keine personenbezogenen Daten an externe Dienste (ADR-013)
   if (provider.external && hasPrivacy(source)) throw badRequest('Der Eintrag enthält personenbezogene Daten und wird nicht an den externen KI-Dienst gesendet.');
   const terms = (await ctx.db.all("SELECT preferred FROM terminology_terms WHERE project_id = ? AND status = 'active'", ctx.projectId)).map((x) => ({ preferred: String(x.preferred) }));
+  const usage = { inputTokens: 0, outputTokens: 0 };
   const run = async (text: string, kind: string) => {
-    const out = parseTranslateResponse((await provider.complete(buildTranslatePrompt({ language: lang, kind, sentences: splitSentences(text, kind), terms }))).text);
+    const res = await provider.complete(buildTranslatePrompt({ language: lang, kind, sentences: splitSentences(text, kind), terms }));
+    addUsage(usage, res.usage);
+    const out = parseTranslateResponse(res.text);
     const joined = out.map((s) => s.text).filter(Boolean).join(/^\s*(\d+\.|[-*])\s+/m.test(text) ? '\n' : ' ');
     return { text: joined, issues: checkTranslation(text, joined, out) };
   };
@@ -131,9 +134,9 @@ async function machineTranslate(ctx: Ctx, source: Row, lang: string, userId: str
   const issues = [...new Set([...tq.issues, ...ta.issues])];
   await ctx.db.tx(async () => {
     await upsert(ctx, source, lang, { question: tq.text.slice(0, 500), answer: ta.text.slice(0, 10_000) }, 'machine', issues, { id: userId } as User);
-    await audit(ctx, userId, 'faq.translation_machine', 'faq', source.id as string, { language: lang, provider: provider.id, model: provider.model, ...(batchId ? { batchId } : {}) });
+    await audit(ctx, userId, 'faq.translation_machine', 'faq', source.id as string, { language: lang, provider: provider.id, model: provider.model, ...usage, ...(batchId ? { batchId } : {}) });
   });
-  return issues;
+  return { issues, usage };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -147,6 +150,7 @@ function batchDto(b: Row) {
     id: b.id as string, language: b.language as string, languageName: LANGUAGES[b.language as string] ?? String(b.language), status: b.status as string,
     total: Number(b.total), done: Number(b.done), translated: Number(b.translated), flagged: Number(b.flagged), skipped: Number(b.skipped), failed: Number(b.failed),
     error: (b.error as string | null) ?? null, cancelRequested: !!b.cancel_requested, createdBy: b.created_by as string, createdAt: b.created_at as string, finishedAt: (b.finished_at as string | null) ?? null,
+    estimate: parseJson<Record<string, unknown> | null>(b.estimate, null), usage: actualUsage(Number(b.input_tokens ?? 0), Number(b.output_tokens ?? 0)),
   };
 }
 
@@ -185,12 +189,13 @@ export async function startFaqBatch(ctx: Ctx, input: { language?: unknown }, use
   if (running) throw conflict('Für diese Sprache läuft bereits eine Stapelübersetzung.', { batchId: running.id });
   const pending = (await pendingSources(ctx, lang)).filter((s) => !(ctx.llm!.external && hasPrivacy(s)));
   if (!pending.length) throw new Problem(422, 'Unprocessable Content', 'Keine fehlenden oder veralteten Übersetzungen in dieser Sprache.');
+  const estimate = estimateLlm(pending.length * 2, pending.reduce((n, s) => n + String(s.question).length + String(s.answer).length, 0));
   const id = newId('fqb');
   try {
     await ctx.db.tx(async () => {
       await ctx.db.run(
-        "INSERT INTO faq_translation_batches (id, project_id, language, status, total, faq_ids, created_by, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)",
-        id, ctx.projectId, lang, pending.length, json(pending.map((s) => s.id)), user.id, now(),
+        "INSERT INTO faq_translation_batches (id, project_id, language, status, total, faq_ids, estimate, created_by, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+        id, ctx.projectId, lang, pending.length, json(pending.map((s) => s.id)), json(estimate), user.id, now(),
       );
       await ctx.jobs.enqueue('faq-translate-batch', { batchId: id });
       await audit(ctx, user.id, 'faq.translation_batch_started', 'project', ctx.projectId, { batchId: id, language: lang, entries: pending.length, provider: ctx.llm!.id, model: ctx.llm!.model });
@@ -230,7 +235,9 @@ export async function runFaqBatch(ctx: Ctx, batchId: string) {
     if (!source || (t && t.source_hash === faqHash(String(source.question), String(source.answer))) || (ctx.llm.external && hasPrivacy(source))) field = 'skipped';
     else {
       try {
-        field = (await machineTranslate(ctx, source, lang, b.created_by as string, batchId)).length ? 'flagged' : 'translated';
+        const r = await machineTranslate(ctx, source, lang, b.created_by as string, batchId);
+        await db.run('UPDATE faq_translation_batches SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE id = ?', r.usage.inputTokens, r.usage.outputTokens, batchId);
+        field = r.issues.length ? 'flagged' : 'translated';
       } catch {
         field = 'failed';
       }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { download, patch, post } from '../api';
 import { Card, Empty, ErrorBox, Md, Page, Status, errorText, useApp, useLoad } from '../components/ui';
-import { EstimateLine } from '../components/EstimateLine';
+import { EstimateLine, UsageLine } from '../components/EstimateLine';
 
 /** Mehrsprachigkeit (ADR-020): Übersetzungen freigegebener Kapitel je Zielsprache */
 export function TranslationsPage() {
@@ -27,6 +27,11 @@ export function TranslationsPage() {
   const requests = useLoad<any[]>('/translation-requests');
   // nach Stapelübersetzung oder Einzelfreigabe die Prüfliste der Sammelfreigabe neu laden
   const [rev, setRev] = useState(0);
+  // Filter der Wunschliste (ADR-089): Sprache und Termin, „überfällig“ auch per Link ?wuensche=ueberfaellig
+  const [params] = useSearchParams();
+  const [reqLang, setReqLang] = useState('');
+  const [reqDue, setReqDue] = useState<'all' | 'dated' | 'overdue'>(params.get('wuensche') === 'ueberfaellig' ? 'overdue' : 'all');
+  const shownRequests = (requests.data ?? []).filter((r) => (!reqLang || r.language === reqLang) && (reqDue === 'dated' ? !!r.neededBy : reqDue === 'overdue' ? r.overdue : true));
   const create = async (language: string, forChapter = chapterId) => {
     try {
       const t = await post<any>('/translations', { chapterId: forChapter, language });
@@ -44,11 +49,26 @@ export function TranslationsPage() {
       {!projectLangs.length && <div className="alert">Für dieses Projekt sind keine Zielsprachen festgelegt. Die Administration legt sie unter <Link to="/projekte">Projekte</Link> fest.</div>}
       {!!requests.data?.length && (
         <Card title={`Gewünschte Übersetzungen (${requests.data.length})`}>
+          <div className="filters" role="group" aria-label="Wünsche filtern">
+            <label className="inline">Sprache
+              <select value={reqLang} onChange={(e) => setReqLang(e.target.value)}>
+                <option value="">alle</option>
+                {[...new Set(requests.data.map((r) => r.language))].map((l) => <option key={l} value={l}>{name(l)}</option>)}
+              </select>
+            </label>
+            <label className="inline">Termin
+              <select value={reqDue} onChange={(e) => setReqDue(e.target.value as any)}>
+                <option value="all">alle Wünsche</option>
+                <option value="dated">mit Termin</option>
+                <option value="overdue">überfällig ({requests.data.filter((r) => r.overdue).length})</option>
+              </select>
+            </label>
+          </div>
           <p className="small muted">Leserinnen und Leser haben diese Kapitel in der Leseransicht angefordert – Wünsche mit Termin zuerst (überfällige hervorgehoben), danach die meistgewünschten – mit Begründungen (ohne Namen). Erledigt ist ein Wunsch, sobald die Übersetzung der aktuellen Fassung freigegeben ist.</p>
           <table className="table request-list">
             <thead><tr><th>Kapitel</th><th>Sprache</th><th>Wünsche</th><th>Benötigt bis</th><th>Stand</th><th>Zuletzt</th><th /></tr></thead>
             <tbody>
-              {requests.data.map((r) => (
+              {shownRequests.map((r) => (
                 <tr key={`${r.chapterId}.${r.language}`}>
                   <td>{r.title}
                     {r.reasons?.length > 0 && (
@@ -72,6 +92,7 @@ export function TranslationsPage() {
               ))}
             </tbody>
           </table>
+          {!shownRequests.length && <p className="small muted">Keine Wünsche für diese Auswahl.</p>}
         </Card>
       )}
       {perms.some((p) => p === 'approve' || p === 'admin') && projectLangs.length > 0 && <ChapterApproveCard languages={projectLangs} name={name} rev={rev} onChanged={() => (list.reload(), chapters.reload(), requests.reload())} />}
@@ -192,6 +213,7 @@ function ChapterBatchCard({ languages, name, llm, onChanged }: { languages: stri
           )}
         </div>
       )}
+      {last && !running && <UsageLine usage={last.usage} estimate={last.estimate} />}
     </Card>
   );
 }

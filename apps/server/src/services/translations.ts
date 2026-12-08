@@ -12,6 +12,7 @@ import {
 import { LlmError } from '../llm.js';
 import { badRequest, conflict, notFound, Problem, unprocessable } from '../problem.js';
 import { getChapterVersion } from './chapters.js';
+import { addUsage } from './llmEstimate.js';
 import { notifyTranslationReady } from './translationRequests.js';
 import { renderHtml, renderMarkdown, type ExportChapter } from './exports.js';
 import { loadMedia } from './media.js';
@@ -155,12 +156,14 @@ export async function startMachineTranslation(ctx: Ctx, id: string, actor: strin
   return summary(ctx, await row(ctx, id));
 }
 
+/** KI-Übersetzung der offenen Absätze und des Titels; liefert den Token-Verbrauch laut Anbieter (ADR-090) */
 export async function runMachineTranslation(ctx: Ctx, id: string, actor: string) {
   const provider = ctx.llm;
   const t = await row(ctx, id);
+  const usage = { inputTokens: 0, outputTokens: 0 };
   if (!provider || t.status !== 'draft') {
     await ctx.db.run("UPDATE translations SET job_status = 'failed', job_error = ? WHERE id = ?", provider ? 'Übersetzung ist nicht mehr bearbeitbar.' : 'Kein KI-Dienst eingerichtet.', id);
-    return;
+    return usage;
   }
   await ctx.db.run("UPDATE translations SET job_status = 'processing' WHERE id = ?", id);
   const terms = await ctx.db.all("SELECT preferred FROM terminology_terms WHERE project_id = ? AND status = 'active'", ctx.projectId);
@@ -170,7 +173,9 @@ export async function runMachineTranslation(ctx: Ctx, id: string, actor: string)
   );
   const call = async (sentences: string[], kind: string) => {
     const prompt = buildTranslatePrompt({ language: t.language, kind, sentences, terms: terms.map((x) => ({ preferred: x.preferred })) });
-    return parseTranslateResponse((await provider.complete(prompt)).text);
+    const res = await provider.complete(prompt);
+    addUsage(usage, res.usage);
+    return parseTranslateResponse(res.text);
   };
   let failed = 0;
   for (const b of blocks) {
@@ -203,7 +208,8 @@ export async function runMachineTranslation(ctx: Ctx, id: string, actor: string)
     }
   }
   await ctx.db.run('UPDATE translations SET job_status = ?, job_error = ? WHERE id = ?', 'completed', failed ? `${failed} Absätze konnten nicht übersetzt werden.` : null, id);
-  await audit(ctx, actor, 'translation.machine_completed', 'translation', id, { blocks: blocks.length, failed, provider: provider.id, model: provider.model });
+  await audit(ctx, actor, 'translation.machine_completed', 'translation', id, { blocks: blocks.length, failed, provider: provider.id, model: provider.model, ...usage });
+  return usage;
 }
 
 export async function failMachineTranslation(ctx: Ctx, id: string, error: string) {

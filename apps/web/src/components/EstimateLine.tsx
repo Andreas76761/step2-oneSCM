@@ -11,3 +11,19 @@ export function EstimateLine({ estimate, unit }: { estimate: any; unit: string }
     </p>
   );
 }
+
+/**
+ * Tatsächliche Nutzung eines KI-Auftrags (ADR-090) neben der Schätzung beim Start: Token laut Anbieter und – mit Preisangaben –
+ * Kosten. Anbieter ohne Token-Angaben zeigen 0.
+ */
+export function UsageLine({ usage, estimate }: { usage: any; estimate?: any }) {
+  if (!usage) return null;
+  const n = (x: number) => Number(x ?? 0).toLocaleString('de-DE');
+  return (
+    <p className="small muted usage">
+      Verbrauch: {n(usage.inputTokens)} Token Eingabe und {n(usage.outputTokens)} Token Ausgabe
+      {estimate && ` (geschätzt: ${n(estimate.inputTokens)} / ${n(estimate.outputTokens)})`}
+      {usage.cost !== null && usage.cost !== undefined ? ` · Kosten ${usage.cost.toLocaleString('de-DE', { minimumFractionDigits: 2 })} ${usage.currency}` : ''}
+    </p>
+  );
+}

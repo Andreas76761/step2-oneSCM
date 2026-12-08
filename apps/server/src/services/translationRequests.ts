@@ -4,7 +4,7 @@ import { audit, type Ctx, type User } from '../context.js';
 import { now, parseJson } from '../db.js';
 import { LANGUAGES } from '../domain/translate.js';
 import { badRequest, notFound } from '../problem.js';
-import { projectNotice, systemNotice } from './collaboration.js';
+import { collaborators, projectNotice, systemNotice } from './collaboration.js';
 
 export type RequestState = 'missing' | 'outdated' | 'in_progress' | 'done';
 
@@ -91,8 +91,12 @@ export async function myTranslationRequests(ctx: Ctx, userId: string) {
   return rows.map((r) => ({ chapterId: r.chapter_id as string, language: r.language as string, reason: (r.reason as string | null) ?? null, neededBy: (r.needed_by as string | null) ?? null }));
 }
 
+/** Filter der Wunschliste (ADR-089): Sprache und Termin (alle, nur mit Termin, nur überfällige) */
+export interface RequestFilter { language?: string; due?: 'all' | 'dated' | 'overdue' }
+
 /** Wünsche gesammelt je Kapitel und Sprache, meistgewünschte zuerst; erledigte (aktuell übersetzt) nur mit `all` */
-export async function listTranslationRequests(ctx: Ctx, all = false) {
+export async function listTranslationRequests(ctx: Ctx, all = false, filter: RequestFilter = {}) {
+  if (filter.due && !['all', 'dated', 'overdue'].includes(filter.due)) throw badRequest('due muss all, dated oder overdue sein.');
   const rows = await ctx.db.all(
     `SELECT r.chapter_id, r.language, c.title, COUNT(*) AS n, MIN(r.created_at) AS first_at, MAX(r.created_at) AS last_at, MIN(r.needed_by) AS needed_by
      FROM translation_requests r JOIN chapters c ON c.id = r.chapter_id WHERE r.project_id = ? GROUP BY r.chapter_id, r.language, c.title`, ctx.projectId,
@@ -113,7 +117,8 @@ export async function listTranslationRequests(ctx: Ctx, all = false) {
     });
   }
   // Wünsche mit Termin zuerst (frühester oben, überfällige damit ganz oben), danach meistgewünschte
-  return out.sort((a, b) => (a.neededBy && b.neededBy ? a.neededBy.localeCompare(b.neededBy) : a.neededBy ? -1 : b.neededBy ? 1 : 0)
+  return out.filter((r) => (!filter.language || r.language === filter.language)
+    && (filter.due === 'dated' ? !!r.neededBy : filter.due === 'overdue' ? r.overdue : true)).sort((a, b) => (a.neededBy && b.neededBy ? a.neededBy.localeCompare(b.neededBy) : a.neededBy ? -1 : b.neededBy ? 1 : 0)
     || b.count - a.count || b.lastRequestedAt.localeCompare(a.lastRequestedAt));
 }
 
@@ -129,4 +134,56 @@ export async function notifyTranslationReady(ctx: Ctx, chapterId: string, langua
     await projectNotice(ctx, r.user_id as string, `Ihre gewünschte Übersetzung ist da: „${title}“ auf ${name}.`, 'translation_ready', `/lesen/${chapterId}?lang=${language}`);
   }
   return rows.length;
+}
+
+/** Vorlauf der Termin-Erinnerung in Tagen (TRANSLATION_REMINDER_DAYS, Standard 3) */
+export const reminderDays = () => Math.max(0, Math.min(30, Number(process.env.TRANSLATION_REMINDER_DAYS ?? 3) || 0));
+
+/**
+ * Termin-Erinnerung (ADR-089): naht der früheste Termin eines Wunsches (innerhalb des Vorlaufs) oder ist er überschritten und die
+ * Übersetzung der aktuellen Fassung noch nicht freigegeben, erhält die Redaktion einen Hinweis im Kapitel – je Kapitel, Sprache und
+ * Termin genau einmal (`translation_request_notices.reminded_for`; ein neuer, früherer Termin erinnert erneut).
+ */
+export async function remindTranslationRequests(ctx: Ctx, forProject: (id: string) => Ctx, today = now().slice(0, 10)) {
+  const until = new Date(Date.parse(`${today}T00:00:00Z`) + reminderDays() * 86_400_000).toISOString().slice(0, 10);
+  const rows = await ctx.db.all(
+    `SELECT r.project_id, r.chapter_id, r.language, MIN(r.needed_by) AS needed_by, COUNT(*) AS n, c.title
+     FROM translation_requests r JOIN chapters c ON c.id = r.chapter_id JOIN projects p ON p.id = r.project_id
+     WHERE r.needed_by IS NOT NULL AND p.archived_at IS NULL GROUP BY r.project_id, r.chapter_id, r.language, c.title HAVING MIN(r.needed_by) <= ?`,
+    until,
+  );
+  let sent = 0;
+  for (const r of rows) {
+    const pctx = forProject(r.project_id as string);
+    const neededBy = String(r.needed_by);
+    if ((await stateOf(pctx, r.chapter_id as string, r.language as string)) === 'done') continue;
+    await pctx.db.tx(async () => {
+      await pctx.db.run('INSERT INTO translation_request_notices (project_id, chapter_id, language, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', r.project_id, r.chapter_id, r.language, now());
+      const res = await pctx.db.run(
+        'UPDATE translation_request_notices SET reminded_for = ? WHERE project_id = ? AND chapter_id = ? AND language = ? AND (reminded_for IS NULL OR reminded_for > ?)',
+        neededBy, r.project_id, r.chapter_id, r.language, neededBy,
+      );
+      if (!res.changes) return;
+      const v = await pctx.db.get('SELECT generated_by, submitted_by FROM generated_chapter_versions WHERE chapter_id = ? ORDER BY version_no DESC LIMIT 1', r.chapter_id);
+      let to = [v?.generated_by, v?.submitted_by].filter((x): x is string => typeof x === 'string' && x !== 'system');
+      if (!to.length) to = (await collaborators(pctx)).filter((u) => u.permissions.includes('edit') || u.permissions.includes('admin')).map((u) => u.id);
+      const name = LANGUAGES[r.language as string] ?? r.language;
+      const when = deDate(neededBy);
+      const wishes = Number(r.n) === 1 ? '1 Wunsch' : `${r.n} Wünsche`;
+      const body = neededBy < today
+        ? `Übersetzungstermin überschritten: „${r.title}“ auf ${name} wurde bis ${when} benötigt und ist noch nicht freigegeben (${wishes}).`
+        : `Übersetzungstermin naht: „${r.title}“ auf ${name} wird bis ${when} benötigt und ist noch nicht freigegeben (${wishes}).`;
+      if (to.length) await systemNotice(pctx, r.chapter_id as string, body, to, 'translation_due');
+      await audit(pctx, 'system', 'translation.request_reminded', 'chapter', r.chapter_id as string, { language: r.language, neededBy, recipients: to });
+      sent++;
+    });
+  }
+  ctx.jobs.wake();
+  return sent;
+}
+
+/** Stündliche Prüfung (eine Kette je Installation, wie die Planungserinnerung) */
+export async function ensureTranslationReminderJob(ctx: Ctx, next = false) {
+  if (!next && (await ctx.db.get("SELECT id FROM jobs WHERE type = 'translation-reminders' AND status IN ('queued','running')"))) return;
+  await ctx.jobs.enqueue('translation-reminders', {}, 1, next ? 3_600_000 : 100_000);
 }
