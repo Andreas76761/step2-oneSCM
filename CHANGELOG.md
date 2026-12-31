@@ -4,6 +4,10 @@
 
 Der Zweig mit den Etappen 27–128 und der Standardzweig mit seinen Etappen 28–30 sind zusammengeführt. Die drei Etappen aus main heißen hier 129–131; ihre Kennungen sind neu nummeriert (ADR-083…090 → ADR-129…136, NFR-70…79 → NFR-166…175, T-211…216 → T-458…463, E2E T-238…240 → T-464…466). Die Migrationen 036–038 aus main behalten ihren Namen, damit bestehende Datenbanken sie wiedererkennen.
 
+### Hinzugefügt
+- Aus main (Einzelheiten unten): Kapitel als Stapel übersetzen, FAQ- und Kapitel-Sammelfreigabe, Übersetzungswunsch mit Termin, Aufwandsvorschau, Termin-Erinnerung und Filter der Wünsche, tatsächliche KI-Nutzung.
+- Test T-467: Termin und Zyklus des Übersetzungswunsches zusammen.
+
 ### Geändert
 - **Übersetzungswunsch mit Termin und Zyklus:** Ein erfüllter und erneut gestellter Wunsch bringt seinen eigenen Termin mit (der alte gilt nicht mehr); die Termin-Erinnerung berücksichtigt nur offene Wünsche (T-467).
 - **FAQ-Stapelübersetzung:** Aufwandsvorschau berücksichtigt die Namensliste der Datenschutzprüfung; tatsächliche Nutzung auch zusammen mit festen Übersetzungen.
