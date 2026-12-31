@@ -1,5 +1,5 @@
-// Aufwandsvorschau für KI-Stapelaufträge (ADR-087) – gemeinsam für Kapitel- und FAQ-Stapelübersetzung
-/** Aufwandsvorschau (ADR-087): Umfang, grob geschätzte Token und – mit Preisangaben – Kosten vor dem Start eines KI-Stapels */
+// Aufwandsvorschau für KI-Stapelaufträge (ADR-133) – gemeinsam für Kapitel- und FAQ-Stapelübersetzung
+/** Aufwandsvorschau (ADR-133): Umfang, grob geschätzte Token und – mit Preisangaben – Kosten vor dem Start eines KI-Stapels */
 export function EstimateLine({ estimate, unit }: { estimate: any; unit: string }) {
   if (!estimate) return null;
   const n = (x: number) => x.toLocaleString('de-DE');
@@ -13,7 +13,7 @@ export function EstimateLine({ estimate, unit }: { estimate: any; unit: string }
 }
 
 /**
- * Tatsächliche Nutzung eines KI-Auftrags (ADR-090) neben der Schätzung beim Start: Token laut Anbieter und – mit Preisangaben –
+ * Tatsächliche Nutzung eines KI-Auftrags (ADR-136) neben der Schätzung beim Start: Token laut Anbieter und – mit Preisangaben –
  * Kosten. Anbieter ohne Token-Angaben zeigen 0.
  */
 export function UsageLine({ usage, estimate }: { usage: any; estimate?: any }) {

@@ -1,4 +1,4 @@
--- Etappe 28: Kapitel als Stapel übersetzen (ADR-083) – je Projekt und Sprache ein Hintergrundauftrag
+-- Etappe 129: Kapitel als Stapel übersetzen (ADR-129) – je Projekt und Sprache ein Hintergrundauftrag
 CREATE TABLE chapter_translation_batches (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),

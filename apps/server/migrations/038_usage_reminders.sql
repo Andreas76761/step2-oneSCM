@@ -1,4 +1,4 @@
--- Etappe 30: tatsächliche KI-Nutzung und Schätzung je Stapelauftrag (ADR-090); Termin-Erinnerung je Wunsch (ADR-089)
+-- Etappe 131: tatsächliche KI-Nutzung und Schätzung je Stapelauftrag (ADR-136); Termin-Erinnerung je Wunsch (ADR-135)
 ALTER TABLE chapter_translation_batches ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE chapter_translation_batches ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE chapter_translation_batches ADD COLUMN estimate TEXT;

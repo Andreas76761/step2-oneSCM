@@ -19,7 +19,7 @@ async function stateOf(ctx: Ctx, chapterId: string, language: string): Promise<R
 }
 
 /** Übersetzung wünschen (jede Person mit Lesezugriff); wiederholte Wünsche derselben Person zählen einmal */
-/** Termin „benötigt bis“ (ADR-086): JJJJ-MM-TT, frühestens heute, höchstens zwei Jahre im Voraus; leer = keiner */
+/** Termin „benötigt bis“ (ADR-132): JJJJ-MM-TT, frühestens heute, höchstens zwei Jahre im Voraus; leer = keiner */
 function neededByOf(v: unknown): string | null {
   if (v === undefined || v === null || v === '') return null;
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`)) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) {
@@ -37,7 +37,7 @@ const deDate = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4
 export async function requestTranslation(ctx: Ctx, input: { chapterId?: unknown; language?: unknown; reason?: unknown; neededBy?: unknown }, user: User) {
   if (typeof input.chapterId !== 'string' || typeof input.language !== 'string') throw badRequest('chapterId und language sind Pflicht.');
   if (input.reason !== undefined && input.reason !== null && typeof input.reason !== 'string') throw badRequest('reason muss Text sein.');
-  // Begründung (ADR-080): optional, kurz; leer zählt als keine
+  // Begründung (ADR-125): optional, kurz; leer zählt als keine
   const reason = typeof input.reason === 'string' ? input.reason.replace(/\s+/g, ' ').trim().slice(0, 300) || null : null;
   const neededBy = neededByOf(input.neededBy);
   const { chapterId, language } = input;
@@ -49,11 +49,14 @@ export async function requestTranslation(ctx: Ctx, input: { chapterId?: unknown;
   if (state === 'done') throw badRequest('Dieses Kapitel liegt bereits aktuell übersetzt vor.');
   let count = 0;
   await ctx.db.tx(async () => {
+    // ein früherer, schon erfüllter Wunsch derselben Person wird wieder offen
     const fresh = await ctx.db.run(
-      'INSERT INTO translation_requests (project_id, chapter_id, language, user_id, created_at, reason, needed_by) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
+      `INSERT INTO translation_requests (project_id, chapter_id, language, user_id, created_at, reason, needed_by) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (project_id, chapter_id, language, user_id) DO UPDATE SET created_at = excluded.created_at, fulfilled_at = NULL, reason = COALESCE(excluded.reason, translation_requests.reason), needed_by = excluded.needed_by
+       WHERE translation_requests.fulfilled_at IS NOT NULL`,
       ctx.projectId, chapterId, language, user.id, now(), reason, neededBy,
     );
-    // wiederholter Wunsch derselben Person: zählt nicht erneut, eine (neue) Begründung ergänzt bzw. ersetzt die bisherige
+    // wiederholter (noch offener) Wunsch derselben Person: zählt nicht erneut, eine (neue) Begründung ergänzt bzw. ersetzt die bisherige
     if (!fresh.changes && reason) {
       await ctx.db.run('UPDATE translation_requests SET reason = ? WHERE project_id = ? AND chapter_id = ? AND language = ? AND user_id = ?', reason, ctx.projectId, chapterId, language, user.id);
       await audit(ctx, user.id, 'translation.request_reason', 'chapter', chapterId, { language });
@@ -63,7 +66,7 @@ export async function requestTranslation(ctx: Ctx, input: { chapterId?: unknown;
       await ctx.db.run('UPDATE translation_requests SET needed_by = ? WHERE project_id = ? AND chapter_id = ? AND language = ? AND user_id = ?', neededBy, ctx.projectId, chapterId, language, user.id);
       await audit(ctx, user.id, 'translation.request_needed_by', 'chapter', chapterId, { language, neededBy });
     }
-    count = Number((await ctx.db.get('SELECT COUNT(*) AS n FROM translation_requests WHERE project_id = ? AND chapter_id = ? AND language = ?', ctx.projectId, chapterId, language))?.n ?? 0);
+    count = Number((await ctx.db.get('SELECT COUNT(*) AS n FROM translation_requests WHERE project_id = ? AND chapter_id = ? AND language = ? AND fulfilled_at IS NULL', ctx.projectId, chapterId, language))?.n ?? 0);
     if (!fresh.changes) return;
     await audit(ctx, user.id, 'translation.requested', 'chapter', chapterId, { language, count, withReason: !!reason });
     // erster Wunsch: Hinweis im Kapitel an Autorin/Autor und Einreichende der neuesten Fassung (wie Leser-Rückmeldungen).
@@ -87,22 +90,29 @@ export async function requestTranslation(ctx: Ctx, input: { chapterId?: unknown;
 
 /** Eigene offene Wünsche (für die Leseransicht) */
 export async function myTranslationRequests(ctx: Ctx, userId: string) {
-  const rows = await ctx.db.all('SELECT chapter_id, language, reason, needed_by FROM translation_requests WHERE project_id = ? AND user_id = ?', ctx.projectId, userId);
+  const rows = await ctx.db.all('SELECT chapter_id, language, reason, needed_by FROM translation_requests WHERE project_id = ? AND user_id = ? AND fulfilled_at IS NULL', ctx.projectId, userId);
   return rows.map((r) => ({ chapterId: r.chapter_id as string, language: r.language as string, reason: (r.reason as string | null) ?? null, neededBy: (r.needed_by as string | null) ?? null }));
 }
 
-/** Filter der Wunschliste (ADR-089): Sprache und Termin (alle, nur mit Termin, nur überfällige) */
+/** Filter der Wunschliste (ADR-135): Sprache und Termin (alle, nur mit Termin, nur überfällige) */
 export interface RequestFilter { language?: string; due?: 'all' | 'dated' | 'overdue' }
 
-/** Wünsche gesammelt je Kapitel und Sprache, meistgewünschte zuerst; erledigte (aktuell übersetzt) nur mit `all` */
+/** Offene Wünsche gesammelt je Kapitel und Sprache, Termine und meistgewünschte zuerst; mit `all` auch erfüllte (für die Statistik) */
 export async function listTranslationRequests(ctx: Ctx, all = false, filter: RequestFilter = {}) {
   if (filter.due && !['all', 'dated', 'overdue'].includes(filter.due)) throw badRequest('due muss all, dated oder overdue sein.');
   const rows = await ctx.db.all(
     `SELECT r.chapter_id, r.language, c.title, COUNT(*) AS n, MIN(r.created_at) AS first_at, MAX(r.created_at) AS last_at, MIN(r.needed_by) AS needed_by
-     FROM translation_requests r JOIN chapters c ON c.id = r.chapter_id WHERE r.project_id = ? GROUP BY r.chapter_id, r.language, c.title`, ctx.projectId,
+     FROM translation_requests r JOIN chapters c ON c.id = r.chapter_id WHERE r.project_id = ?${all ? '' : ' AND r.fulfilled_at IS NULL'} GROUP BY r.chapter_id, r.language, c.title`, ctx.projectId,
   );
   // Begründungen ohne Namen (die Redaktion sieht, warum, nicht wer), neueste zuerst
-  const reasons = await ctx.db.all('SELECT chapter_id, language, reason, created_at FROM translation_requests WHERE project_id = ? AND reason IS NOT NULL ORDER BY created_at DESC', ctx.projectId);
+  const reasons = new Map<string, { text: string; requestedAt: string }[]>();
+  for (const x of await ctx.db.all(`SELECT chapter_id, language, reason, created_at FROM translation_requests WHERE project_id = ? AND reason IS NOT NULL${all ? '' : ' AND fulfilled_at IS NULL'} ORDER BY created_at DESC`, ctx.projectId)) {
+    const k = `${x.chapter_id}|${x.language}`;
+    const list = reasons.get(k);
+    const item = { text: String(x.reason), requestedAt: x.created_at as string };
+    if (list) list.push(item);
+    else reasons.set(k, [item]);
+  }
   const today = now().slice(0, 10);
   const out = [];
   for (const r of rows) {
@@ -111,9 +121,9 @@ export async function listTranslationRequests(ctx: Ctx, all = false, filter: Req
     out.push({
       chapterId: r.chapter_id as string, title: String(r.title), language: r.language as string, languageName: LANGUAGES[r.language as string] ?? String(r.language),
       count: Number(r.n), firstRequestedAt: r.first_at as string, lastRequestedAt: r.last_at as string, state,
-      // frühester Termin aller Wünsche; überfällig, solange nicht erledigt (ADR-086)
+      // frühester Termin aller Wünsche; überfällig, solange nicht erledigt (ADR-132)
       neededBy: (r.needed_by as string | null) ?? null, overdue: !!r.needed_by && String(r.needed_by) < today && state !== 'done',
-      reasons: reasons.filter((x) => x.chapter_id === r.chapter_id && x.language === r.language).map((x) => ({ text: String(x.reason), requestedAt: x.created_at as string })),
+      reasons: reasons.get(`${r.chapter_id}|${r.language}`) ?? [],
     });
   }
   // Wünsche mit Termin zuerst (frühester oben, überfällige damit ganz oben), danach meistgewünschte
@@ -123,16 +133,21 @@ export async function listTranslationRequests(ctx: Ctx, all = false, filter: Req
 }
 
 /**
- * Nach der Freigabe einer Übersetzung: alle, die sie gewünscht haben, erhalten einen Hinweis mit Link in die Leseransicht.
- * Läuft in der Transaktion der Freigabe; die Wünsche bleiben für die Statistik erhalten (Stand „erledigt“).
+ * Nach der Freigabe einer Übersetzung: wer sie (noch offen) gewünscht hat, erhält einen Hinweis mit Link in die
+ * Leseransicht; die Wünsche gelten als erfüllt und bleiben für die Statistik erhalten. Gilt nur, wenn die Übersetzung
+ * damit aktuell ist – nicht bei der Freigabe einer Übersetzung zu einer älteren Fassung. Läuft in der Transaktion der Freigabe.
  */
 export async function notifyTranslationReady(ctx: Ctx, chapterId: string, language: string, title: string, actor: string) {
-  const rows = await ctx.db.all('SELECT user_id FROM translation_requests WHERE project_id = ? AND chapter_id = ? AND language = ?', ctx.projectId, chapterId, language);
+  if ((await stateOf(ctx, chapterId, language)) !== 'done') return 0;
+  const rows = await ctx.db.all('SELECT user_id FROM translation_requests WHERE project_id = ? AND chapter_id = ? AND language = ? AND fulfilled_at IS NULL', ctx.projectId, chapterId, language);
   const name = LANGUAGES[language] ?? language;
   for (const r of rows) {
     if (r.user_id === actor) continue;
     await projectNotice(ctx, r.user_id as string, `Ihre gewünschte Übersetzung ist da: „${title}“ auf ${name}.`, 'translation_ready', `/lesen/${chapterId}?lang=${language}`);
   }
+  await ctx.db.run('UPDATE translation_requests SET fulfilled_at = ? WHERE project_id = ? AND chapter_id = ? AND language = ? AND fulfilled_at IS NULL', now(), ctx.projectId, chapterId, language);
+  // der nächste Wunsch (wenn die Übersetzung veraltet) benachrichtigt die Redaktion wieder
+  await ctx.db.run('DELETE FROM translation_request_notices WHERE project_id = ? AND chapter_id = ? AND language = ?', ctx.projectId, chapterId, language);
   return rows.length;
 }
 
@@ -140,7 +155,7 @@ export async function notifyTranslationReady(ctx: Ctx, chapterId: string, langua
 export const reminderDays = () => Math.max(0, Math.min(30, Number(process.env.TRANSLATION_REMINDER_DAYS ?? 3) || 0));
 
 /**
- * Termin-Erinnerung (ADR-089): naht der früheste Termin eines Wunsches (innerhalb des Vorlaufs) oder ist er überschritten und die
+ * Termin-Erinnerung (ADR-135): naht der früheste Termin eines Wunsches (innerhalb des Vorlaufs) oder ist er überschritten und die
  * Übersetzung der aktuellen Fassung noch nicht freigegeben, erhält die Redaktion einen Hinweis im Kapitel – je Kapitel, Sprache und
  * Termin genau einmal (`translation_request_notices.reminded_for`; ein neuer, früherer Termin erinnert erneut).
  */
@@ -149,7 +164,7 @@ export async function remindTranslationRequests(ctx: Ctx, forProject: (id: strin
   const rows = await ctx.db.all(
     `SELECT r.project_id, r.chapter_id, r.language, MIN(r.needed_by) AS needed_by, COUNT(*) AS n, c.title
      FROM translation_requests r JOIN chapters c ON c.id = r.chapter_id JOIN projects p ON p.id = r.project_id
-     WHERE r.needed_by IS NOT NULL AND p.archived_at IS NULL GROUP BY r.project_id, r.chapter_id, r.language, c.title HAVING MIN(r.needed_by) <= ?`,
+     WHERE r.needed_by IS NOT NULL AND r.fulfilled_at IS NULL AND p.archived_at IS NULL GROUP BY r.project_id, r.chapter_id, r.language, c.title HAVING MIN(r.needed_by) <= ?`,
     until,
   );
   let sent = 0;

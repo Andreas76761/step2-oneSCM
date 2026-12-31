@@ -1,12 +1,12 @@
 # oneSCM Handbook Studio – ein Container für API und Web-UI
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY e2e/package.json e2e/
-RUN npm ci --workspace apps/server --workspace apps/web --include-workspace-root
+# ohne Installationsskripte und ohne C++-Werkzeuge: better-sqlite3 bringt seine Binärdateien in prebuilds/ mit (Etappe 119/124)
+RUN npm ci --workspace apps/server --workspace apps/web --include-workspace-root --ignore-scripts
 COPY . .
 # nicht hochgezogene Abhängigkeiten liegen unter apps/server/node_modules (Verzeichnis immer anlegen, damit COPY gelingt)
 RUN npm run build && npm prune --omit=dev --workspace apps/server --workspace apps/web && mkdir -p apps/server/node_modules

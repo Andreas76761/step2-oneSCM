@@ -1,4 +1,4 @@
-// Aufwandsvorschau für KI-Stapelaufträge (ADR-087): Zahl der Texte und Zeichen, grob geschätzte Token und – falls Preise
+// Aufwandsvorschau für KI-Stapelaufträge (ADR-133): Zahl der Texte und Zeichen, grob geschätzte Token und – falls Preise
 // konfiguriert sind (LLM_PRICE_INPUT_PER_MTOK / LLM_PRICE_OUTPUT_PER_MTOK, wie bei der KI-Nutzung) – geschätzte Kosten.
 // Eine Schätzung, keine Abrechnung: Faustregel ~4 Zeichen je Token, je Aufruf ein fester Anteil für Anweisungen und Begriffe.
 
@@ -22,7 +22,7 @@ export function estimateLlm(calls: number, characters: number, overheadPerCall =
   return { calls, characters, inputTokens, outputTokens, estimatedCost, currency: price?.currency ?? null };
 }
 
-/** Tatsächliche Nutzung eines Auftrags (ADR-090): Token laut Anbieter und – mit Preisangaben – Kosten */
+/** Tatsächliche Nutzung eines Auftrags (ADR-136): Token laut Anbieter und – mit Preisangaben – Kosten */
 export function actualUsage(inputTokens: number, outputTokens: number) {
   const price = llmPrices();
   const cost = price ? Math.round(((inputTokens * price.input + outputTokens * price.output) / 1e6) * 100) / 100 : null;

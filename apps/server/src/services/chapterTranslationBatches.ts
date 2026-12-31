@@ -1,4 +1,4 @@
-// Kapitel als Stapel übersetzen (ADR-083): alle freigegebenen Kapitel ohne Übersetzung der aktuellen deutschen Freigabe in einer
+// Kapitel als Stapel übersetzen (ADR-129): alle freigegebenen Kapitel ohne Übersetzung der aktuellen deutschen Freigabe in einer
 // Sprache in einem Hintergrundauftrag anlegen und per KI vorübersetzen. Bestehende Übersetzungen bleiben unberührt; jede Übersetzung
 // wird danach wie gewohnt geprüft und freigegeben.
 import { audit, type Ctx, type User } from '../context.js';
@@ -16,7 +16,7 @@ function batchDto(b: Row) {
     id: b.id as string, language: b.language as string, languageName: LANGUAGES[b.language as string] ?? String(b.language), status: b.status as string,
     total: Number(b.total), done: Number(b.done), translated: Number(b.translated), flagged: Number(b.flagged), skipped: Number(b.skipped), failed: Number(b.failed),
     translationIds: parseJson<string[]>(b.translation_ids, []), error: (b.error as string | null) ?? null, cancelRequested: !!b.cancel_requested,
-    // Schätzung beim Start und tatsächlicher Verbrauch laut Anbieter (ADR-090)
+    // Schätzung beim Start und tatsächlicher Verbrauch laut Anbieter (ADR-136)
     estimate: parseJson<Record<string, unknown> | null>(b.estimate, null), usage: actualUsage(Number(b.input_tokens ?? 0), Number(b.output_tokens ?? 0)),
     createdBy: b.created_by as string, createdAt: b.created_at as string, finishedAt: (b.finished_at as string | null) ?? null,
   };
@@ -51,7 +51,7 @@ export async function chapterBatchPreview(ctx: Ctx, lang: unknown) {
   const language = await targetLanguage(ctx, lang);
   const rows = await pendingChapters(ctx, language);
   const outdated = rows.filter((r) => Number(r.approved_before) > 0).length;
-  // Aufwand (ADR-087): übersetzbare Absätze der aktuellen Freigaben plus je Kapitel der Titel
+  // Aufwand (ADR-133): übersetzbare Absätze der aktuellen Freigaben plus je Kapitel der Titel
   let blocks = 0;
   let characters = rows.reduce((n, r) => n + String(r.title).length, 0);
   if (rows.length) {
@@ -190,7 +190,7 @@ export async function cancelChapterBatch(ctx: Ctx, id: string, user: User) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Sammelfreigabe von Kapitelübersetzungen (ADR-085): vollständig übersetzte Entwürfe der aktuellen Fassung einer Sprache in
+// Sammelfreigabe von Kapitelübersetzungen (ADR-131): vollständig übersetzte Entwürfe der aktuellen Fassung einer Sprache in
 // einem Schritt freigeben. Jede Übersetzung durchläuft die Regeln der Einzelfreigabe; zusätzlich gilt das Vier-Augen-Prinzip –
 // wer eine Übersetzung angelegt oder einen Absatz bearbeitet hat, gibt sie nicht im Stapel frei.
 

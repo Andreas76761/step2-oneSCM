@@ -16,7 +16,7 @@ function batchDto(b: Row) {
     total: b.total, done: b.done, valid: b.valid, invalid: b.invalid, skipped: b.skipped, failed: b.failed,
     inputTokens: b.input_tokens, outputTokens: b.output_tokens, error: b.error ?? null, cancelRequested: !!b.cancel_requested,
     createdBy: b.created_by, createdAt: b.created_at, finishedAt: b.finished_at ?? null,
-    // Schätzung beim Start und tatsächliche Kosten (ADR-090)
+    // Schätzung beim Start und tatsächliche Kosten (ADR-136)
     estimate: b.estimate ? JSON.parse(b.estimate) : null, usage: actualUsage(Number(b.input_tokens ?? 0), Number(b.output_tokens ?? 0)),
   };
 }
@@ -44,7 +44,7 @@ async function eligibleBlocks(ctx: Ctx, versionId: string) {
 }
 
 /**
- * Aufwandsvorschau (ADR-087/ADR-090): geeignete Absätze und geschätzte Token. Der Prompt einer Umformulierung enthält Absatz
+ * Aufwandsvorschau (ADR-133/ADR-136): geeignete Absätze und geschätzte Token. Der Prompt einer Umformulierung enthält Absatz
  * und Quelltexte, daher doppelte Zeichenzahl und ein größerer fester Anteil je Aufruf.
  */
 export async function batchPreview(ctx: Ctx, versionId: string) {
