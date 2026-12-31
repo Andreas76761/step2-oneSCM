@@ -645,7 +645,7 @@ function FaqApproveCard({ languages, rev, onChanged }: { languages: string[]; re
       {ready.length > 0 && (
         <div className="row-actions">
           <button className="btn small" onClick={() => setPicked(picked.length === ready.length ? [] : ready.map((t) => t.faqId))}>{picked.length === ready.length ? 'Auswahl aufheben' : 'Alle auswählen'}</button>
-          <button className="btn primary" disabled={busy || !fresh || !picked.length} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
+          <Gated className="btn primary" busy={busy || !fresh} missing={[!picked.length && 'mindestens einen Eintrag auswählen']} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</Gated>
         </div>
       )}
     </Card>

@@ -32,6 +32,12 @@
     },
     "typescript-eslint": {
       "minimatch": "^11.0.5"
+    },
+    "@fastify/static": {
+      "glob": "^15.0.20"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
     }
   }
 }

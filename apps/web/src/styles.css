@@ -979,4 +979,5 @@ div.reader-lang-note p { margin: 0; }
 .approve-list > li { border-top: 1px solid var(--border); padding: 8px 0; }
 .approve-item { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .approve-item input { margin-top: 4px; min-width: 18px; min-height: 18px; }
+.batch-chapters summary, .approve-list summary { cursor: pointer; min-height: 24px; line-height: 24px; }
 .batch-chapters ul { margin: 4px 0 0; padding-left: 1.1rem; }

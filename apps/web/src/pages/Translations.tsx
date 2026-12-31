@@ -3,7 +3,7 @@ import { Ico, OkMark } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { del, download, get, patch, post } from '../api';
-import { Card, Empty, ErrorBox, Md, Page, Status, errorText, useApp, useLoad } from '../components/ui';
+import { Card, Empty, ErrorBox, Gated, Md, Page, Status, errorText, useApp, useLoad } from '../components/ui';
 import { EstimateLine, UsageLine } from '../components/EstimateLine';
 import { formatDate, formatDateTime } from '../format';
 
@@ -315,7 +315,7 @@ function ChapterApproveCard({ languages, name, rev, onChanged }: { languages: st
         <div className="form-row">
           <label>Kommentar zur Freigabe <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="z. B. Stichprobe geprüft" /></label>
           <button className="btn small" onClick={() => setPicked(picked.length === ready.length ? [] : ready.map((t) => t.translationId))}>{picked.length === ready.length ? 'Auswahl aufheben' : 'Alle auswählen'}</button>
-          <button className="btn primary" disabled={busy || !fresh || !picked.length || !comment.trim()} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</button>
+          <Gated className="btn primary" busy={busy || !fresh} missing={[!picked.length && 'mindestens eine Übersetzung auswählen', !comment.trim() && 'Kommentar zur Freigabe']} onClick={() => void approve()}>{picked.length} ausgewählte freigeben</Gated>
         </div>
       )}
     </Card>

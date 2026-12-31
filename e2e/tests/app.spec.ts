@@ -4443,7 +4443,7 @@ test('[T-465] Kapitel-Sammelfreigabe mit Kommentar, Aufwandsvorschau der Stapel�
   await article.getByLabel('Needed by (optional)').fill(due);
   expect(await axe()).toEqual([]);
   await article.getByRole('button', { name: 'Send request' }).click();
-  await expect(article.getByText('✓ Translation requested – the editorial team has been notified.')).toBeVisible();
+  await expect(article.getByText('Translation requested – the editorial team has been notified.')).toBeVisible();
   // Redaktion: Termin in der Liste, Wünsche mit Termin oben
   await page.goto('/uebersetzungen');
   const wishes = page.locator('.card', { hasText: 'Gewünschte Übersetzungen' });
@@ -4493,13 +4493,13 @@ test('[T-466] Wünsche filtern (mit Termin, überfällig), tatsächlicher Verbra
     title: 'E2E Versand abschließen', purpose: 'Mit dieser Anleitung schließen Sie einen Versand ab.', steps: ['Öffnen Sie **Versand**', 'Klicken Sie auf **Abschließen**'], result: 'Erledigt.',
   } })).json();
   await page.goto(`/werkstatt/${draft.chapterId}`);
-  await page.getByRole('button', { name: '✨ Kapitel umformulieren' }).click();
+  await page.getByRole('button', { name: 'Kapitel umformulieren' }).click();
   const panel = page.getByRole('region', { name: 'KI-Umformulierung des Kapitels' });
   // Assistenten-Kapitel haben keine Absätze aus Quelltexten: Hinweis statt Start
   await expect(panel.getByText(/Keine geeigneten Absätze: umformuliert werden nur Absätze, die aus einem Quelltext stammen/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Vorschläge für alle Absätze anfordern' })).toBeDisabled();
   await panel.getByRole('button', { name: 'Schließen' }).click();
-  await page.getByRole('button', { name: '🖋️ Stil korrigieren' }).click();
+  await page.getByRole('button', { name: 'Stil korrigieren', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Schreibstil: Kapitel automatisch korrigieren' });
   await expect(dlg.getByText(/Aufwand: KI-Varianten: \d+ Absätze/)).toBeVisible();
   expect(await axe()).toEqual([]);

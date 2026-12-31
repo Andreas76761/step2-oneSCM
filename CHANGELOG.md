@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.131.0 – Etappe 131 (Etappe 30 aus main) (08.12.2026)
+## 0.131.0 – Etappen 129–131: Zusammenführung mit main (31.12.2026)
+
+Der Zweig mit den Etappen 27–128 und der Standardzweig mit seinen Etappen 28–30 sind zusammengeführt. Die drei Etappen aus main heißen hier 129–131; ihre Kennungen sind neu nummeriert (ADR-083…090 → ADR-129…136, NFR-70…79 → NFR-166…175, T-211…216 → T-458…463, E2E T-238…240 → T-464…466). Die Migrationen 036–038 aus main behalten ihren Namen, damit bestehende Datenbanken sie wiedererkennen.
+
+### Geändert
+- **Übersetzungswunsch mit Termin und Zyklus:** Ein erfüllter und erneut gestellter Wunsch bringt seinen eigenen Termin mit (der alte gilt nicht mehr); die Termin-Erinnerung berücksichtigt nur offene Wünsche (T-467).
+- **FAQ-Stapelübersetzung:** Aufwandsvorschau berücksichtigt die Namensliste der Datenschutzprüfung; tatsächliche Nutzung auch zusammen mit festen Übersetzungen.
+
+### Sicherheit
+- `npm audit` ohne Befund: `minimatch` und `@isaacs/nonrecursive-glob-match` aktualisiert; `glob` 15.0.20 für `@fastify/static` und `unzipper` 0.12.5 für `exceljs` per `overrides` (beide Pakete liefern in ihrer neuesten Version noch die betroffenen Fassungen mit).
+
+## Etappe 131 (Etappe 30 aus main) (08.12.2026)
 
 ### Hinzugefügt
 - **Termin-Erinnerung (ADR-135):** stündlicher Job erinnert die Redaktion vor bzw. nach einem Wunschtermin, solange die Übersetzung nicht freigegeben ist – einmal je Termin, erneut bei früherem Termin.
@@ -12,7 +23,7 @@
 ### Geändert
 - KI-Umformulierung eines Kapitels ohne geeignete Absätze (z. B. aus dem Kapitel-Assistenten): Hinweis statt Start-Knopf, der nur mit einem Fehler enden würde.
 
-## 0.130.0 – Etappe 130 (Etappe 29 aus main) (04.12.2026)
+## Etappe 130 (Etappe 29 aus main) (04.12.2026)
 
 ### Hinzugefügt
 - **Kapitelübersetzungen gesammelt freigeben (ADR-131):** Prüfliste je Sprache, Freigabe ausgewählter Entwürfe mit Kommentar; Regeln der Einzelfreigabe plus Vier-Augen-Prinzip.
@@ -27,7 +38,7 @@
 - Abhängigkeiten aktualisiert, damit `npm audit` für Laufzeitpakete wieder ohne Befund ist: react-router-dom 7.18.7, glob, minimatch.
 - Vier-Augen-Prinzip der Kapitel-Sammelfreigabe prüft die Beteiligten anhand des Audit-Protokolls – frühere Bearbeitungen zählen auch, wenn der Absatz später überschrieben wurde (PR #31).
 
-## 0.129.0 – Etappe 129 (Etappe 28 aus main) (29.11.2026)
+## Etappe 129 (Etappe 28 aus main) (29.11.2026)
 
 ### Hinzugefügt
 - **Kapitel als Stapel übersetzen (ADR-129):** alle freigegebenen Kapitel ohne Übersetzung der aktuellen Fassung einer Sprache in einem Hintergrundauftrag anlegen und per KI vorübersetzen – mit Vorschau (fehlend/veraltet), Fortschritt, Abbruch und Ergebnis-Hinweis.
