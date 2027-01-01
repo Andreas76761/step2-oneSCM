@@ -80,8 +80,10 @@ export async function ensureDailyJob(ctx: Ctx, next = false) {
 }
 
 function range(from?: string, to?: string) {
-  const re = /^\d{4}-\d{2}-\d{2}$/;
-  if ((from && !re.test(from)) || (to && !re.test(to))) throw badRequest('from/to im Format JJJJ-MM-TT.');
+  // echtes Kalenderdatum: 2026-13-01 oder 2026-02-30 passen zur Form, sind aber kein Tag
+  const valid = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+  const isDay = (d: string) => { try { return valid(d); } catch { return false; } };
+  if ((from && !isDay(from)) || (to && !isDay(to))) throw badRequest('from/to im Format JJJJ-MM-TT.');
   const end = to ?? day(now());
   const start = from ?? day(new Date(Date.parse(`${end}T00:00:00Z`) - 89 * 86_400_000).toISOString());
   if (start > end) throw badRequest('from liegt nach to.');

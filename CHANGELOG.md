@@ -11,6 +11,7 @@ Der Zweig mit den Etappen 27–128 und der Standardzweig mit seinen Etappen 28�
 ### Geändert
 - **Übersetzungswunsch mit Termin und Zyklus:** Ein erfüllter und erneut gestellter Wunsch bringt seinen eigenen Termin mit (der alte gilt nicht mehr); die Termin-Erinnerung berücksichtigt nur offene Wünsche (T-467).
 - **FAQ-Stapelübersetzung:** Aufwandsvorschau berücksichtigt die Namensliste der Datenschutzprüfung; tatsächliche Nutzung auch zusammen mit festen Übersetzungen.
+- **Kennzahlen (`/analytics`):** `from`/`to` müssen echte Kalendertage sein; `2026-13-01` oder `2020-02-30` werden abgewiesen. Bisher fiel ein ungültiger Monat nur zufällig über „from liegt nach to“ auf – seit dem 01.01.2027 nicht mehr (T-145).
 
 ### Sicherheit
 - `npm audit` ohne Befund: `minimatch` und `@isaacs/nonrecursive-glob-match` aktualisiert; `glob` 15.0.20 für `@fastify/static` und `unzipper` 0.12.5 für `exceljs` per `overrides` (beide Pakete liefern in ihrer neuesten Version noch die betroffenen Fassungen mit).

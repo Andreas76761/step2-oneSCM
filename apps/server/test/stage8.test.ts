@@ -339,6 +339,10 @@ describe('Analytik und Berichte (ADR-023)', () => {
       expect(a.approvals.reviewHours.median).not.toBeNull();
       expect(a.approvals.leadHours.median).not.toBeNull();
       expect((await call('GET', '/analytics?from=2026-13-01')).status).toBe(400);
+      // kein Kalendertag, unabhängig vom heutigen Datum (bis 31.12.2026 fiel 2026-13-01 nur zufällig durch „from nach to“ auf)
+      expect((await call('GET', '/analytics?from=2020-13-01&to=2020-12-31')).status).toBe(400);
+      expect((await call('GET', '/analytics?from=2020-02-30')).status).toBe(400);
+      expect((await call('GET', '/analytics?from=2020-02-29&to=2020-03-01')).status).toBe(200);
       expect((await call('GET', `/analytics?from=${today}&to=${ago(3)}`)).status).toBe(400);
 
       // Projektbericht
