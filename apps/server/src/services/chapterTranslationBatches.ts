@@ -8,6 +8,7 @@ import { badRequest, conflict, notFound, Problem } from '../problem.js';
 import { projectNotice } from './collaboration.js';
 import { actualUsage, estimateLlm } from './llmEstimate.js';
 import { approveTranslation, createTranslation, listTranslations, projectLanguages, runMachineTranslation, TRANSLATABLE } from './translations.js';
+import { reviewBlocker } from './translationWorkflow.js';
 
 const isUniqueViolation = (e: any) => e?.code === '23505' || /UNIQUE constraint failed/i.test(String(e?.message));
 
@@ -194,7 +195,7 @@ export async function cancelChapterBatch(ctx: Ctx, id: string, user: User) {
 // einem Schritt freigeben. Jede Übersetzung durchläuft die Regeln der Einzelfreigabe; zusätzlich gilt das Vier-Augen-Prinzip –
 // wer eine Übersetzung angelegt oder einen Absatz bearbeitet hat, gibt sie nicht im Stapel frei.
 
-type Blocked = 'incomplete' | 'issues' | 'no_title' | 'own_edit' | null;
+type Blocked = 'incomplete' | 'issues' | 'no_title' | 'review' | 'own_edit' | null;
 
 /**
  * Personen, die an einer Übersetzung gearbeitet haben – aus dem unveränderlichen Audit-Protokoll (angelegt, KI-Lauf ausgelöst
@@ -219,8 +220,10 @@ export async function approvableTranslations(ctx: Ctx, lang: unknown, user: User
   const titles = new Map((await ctx.db.all('SELECT id, title FROM chapters WHERE project_id = ?', ctx.projectId)).map((c) => [c.id as string, String(c.title)]));
   const out = [];
   for (const t of list) {
-    const blocked: Blocked = t.translated < t.blocks ? 'incomplete' : t.flagged ? 'issues' : !t.title ? 'no_title' : (await editorsOf(ctx, t.id)).has(user.id) ? 'own_edit' : null;
-    out.push({ translationId: t.id, chapterId: t.chapterId, sourceTitle: titles.get(t.chapterId) ?? '', title: t.title, blocks: t.blocks, translated: t.translated, flagged: t.flagged, jobStatus: t.jobStatus, blocked });
+    // Länderreview (ADR-101): ein offenes oder zurückgegebenes Review sperrt wie bei der Einzelfreigabe – schon in der Prüfliste
+    const review = t.translated < t.blocks || t.flagged || !t.title ? null : await reviewBlocker(ctx, t.id);
+    const blocked: Blocked = t.translated < t.blocks ? 'incomplete' : t.flagged ? 'issues' : !t.title ? 'no_title' : review ? 'review' : (await editorsOf(ctx, t.id)).has(user.id) ? 'own_edit' : null;
+    out.push({ translationId: t.id, chapterId: t.chapterId, sourceTitle: titles.get(t.chapterId) ?? '', title: t.title, blocks: t.blocks, translated: t.translated, flagged: t.flagged, jobStatus: t.jobStatus, blocked, ...(review ? { blockedDetail: review } : {}) });
   }
   return out.sort((a, b) => a.sourceTitle.localeCompare(b.sourceTitle, 'de'));
 }

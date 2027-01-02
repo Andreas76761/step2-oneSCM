@@ -3727,5 +3727,15 @@
       "NFR-169",
       "NFR-172"
     ]
+  },
+  {
+    "id": "T-468",
+    "title": "Kapitel-Sammelfreigabe: offenes oder zurückgegebenes Länderreview sperrt schon in der Prüfliste, freigegebenes nicht",
+    "file": "apps/server/test/stage132.test.ts",
+    "level": "api",
+    "requirements": [
+      "NFR-168",
+      "NFR-120"
+    ]
   }
 ]
