@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.132.0 – Etappe 132: Länderreview in der Kapitel-Sammelfreigabe (02.01.2027)
+
+### Hinzugefügt
+- Test T-468: Länderreview in der Prüfliste der Kapitel-Sammelfreigabe.
+
+### Geändert
+- **Prüfliste der Kapitel-Sammelfreigabe (ADR-131):** Ein offenes oder zurückgegebenes Länderreview sperrt den Eintrag schon in der Liste (`blocked: review`, Grund aus dem Review in `blockedDetail`). Bisher ließ er sich ankreuzen und wurde erst beim Freigeben übersprungen.
+
 ## 0.131.0 – Etappen 129–131: Zusammenführung mit main (31.12.2026)
 
 Der Zweig mit den Etappen 27–128 und der Standardzweig mit seinen Etappen 28–30 sind zusammengeführt. Die drei Etappen aus main heißen hier 129–131; ihre Kennungen sind neu nummeriert (ADR-083…090 → ADR-129…136, NFR-70…79 → NFR-166…175, T-211…216 → T-458…463, E2E T-238…240 → T-464…466). Die Migrationen 036–038 aus main behalten ihren Namen, damit bestehende Datenbanken sie wiedererkennen.

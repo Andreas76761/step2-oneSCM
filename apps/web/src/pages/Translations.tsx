@@ -238,7 +238,7 @@ function ChapterBatchCard({ languages, name, llm, onChanged }: { languages: stri
 }
 
 const APPROVE_BLOCKED: Record<string, string> = {
-  incomplete: 'noch nicht alle Absätze übersetzt', issues: 'erst die Prüfbefunde beheben', no_title: 'Kapiteltitel fehlt',
+  incomplete: 'noch nicht alle Absätze übersetzt', issues: 'erst die Prüfbefunde beheben', no_title: 'Kapiteltitel fehlt', review: 'Länderreview noch nicht freigegeben',
   own_edit: 'von Ihnen angelegt oder bearbeitet – Freigabe durch eine andere Person (Vier-Augen-Prinzip)',
 };
 
@@ -306,7 +306,7 @@ function ChapterApproveCard({ languages, name, rev, onChanged }: { languages: st
                   <strong lang={lang}>{t.title ?? '–'}</strong> <span className="small muted">· {t.translated} / {t.blocks} Absätze</span>
                 </span>
               </label>
-              {t.blocked && <span id={`cblk-${t.translationId}`} className="small muted">{APPROVE_BLOCKED[t.blocked]}</span>}
+              {t.blocked && <span id={`cblk-${t.translationId}`} className="small muted">{t.blockedDetail ?? APPROVE_BLOCKED[t.blocked]}</span>}
             </li>
           ))}
         </ul>

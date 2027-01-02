@@ -195,6 +195,12 @@ Umfang vom Auftraggeber am 24.09.2026 festgelegt: einklappbare Navigation mit St
 | Deckungsmatrix der Bilder Stelle × Sprache/Rolle/Sparte (F-30, NFR-96) | ✅ ([ADR-092](adr/ADR-092-punktmodell-befragung-deckung.md)) |
 | Offen | optional F-10, F-11, F-22, F-24; später F-19, F-31; fastify-Hinweis „low“ (Update braucht Anpassung der Abhängigkeiten) |
 
+## 1.134 Stand nach Etappe 132 (02.01.2027)
+
+| Punkt | Ergebnis |
+|---|---|
+| Länderreview in der Prüfliste der Kapitel-Sammelfreigabe (NFR-168, NFR-120) | ✅ offenes oder zurückgegebenes Review sperrt den Eintrag schon in der Liste, mit dem Grund aus dem Review; die Freigabe selbst prüfte es bereits ([ADR-131](adr/ADR-131-kapitel-sammelfreigabe.md)) |
+
 ## 1.133 Stand nach Etappe 131 (Etappe 30 aus main) (08.12.2026)
 
 Umfang vom Auftraggeber am 07.12.2026 festgelegt: Termin-Erinnerung, Filter überfällig, Aufwand für Umformulierung, Ist-Nutzung nach Stapel.

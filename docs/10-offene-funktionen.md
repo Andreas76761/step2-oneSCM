@@ -1,4 +1,4 @@
-# 10. Offene Funktionen: Abgleich mit den oneSCM-Artefakten (Stand v0.128, 28.11.2026)
+# 10. Offene Funktionen: Abgleich mit den oneSCM-Artefakten (Stand v0.132, 02.01.2027)
 
 Abgeglichen wurden die zwölf oneSCM-Artefakte aus [docs/07](07-bestehende-artefakte.md). Vier davon wurden seit der ersten Auswertung geändert: Screenarchiv (23.10.), Ticket-Cockpit (v3.0, 19.10.), Releaseletter-Prüfer und Screenshot-Studio (18.10.). Grundlage ist der Stand der App v0.43.0 und des Arbeitsordners (`tools/handbuch-ordner`). Die Artefakte wurden nur gelesen.
 
@@ -169,7 +169,9 @@ Alle Vorschläge gelten mit der Vorgabe „Daten bleiben lokal“. KI nur über 
 80. **Etappe 126 – Container-Image ohne C++-Werkzeuge (✅ umgesetzt):** Dockerfile ohne python3/make/g++, `npm ci --ignore-scripts`; T-457.
 81. **Etappe 127 – Abhängigkeiten innerhalb der Hauptversionen (✅ umgesetzt):** 19 Pakete, ohne Code-Änderung.
 82. **Etappe 128 – Code-Review der Etappen 124–127 (✅ umgesetzt):** drei Funde behoben; T-266 erweitert.
-83. **Weiter offen:** U-07 (weitere Märkte und Sprachen – am 25.10.2026 vorerst zurückgestellt).
+83. **Etappen 129–131 – Zusammenführung mit main (✅ umgesetzt):** Kapitel-Stapelübersetzung, Sammelfreigaben, Wunsch mit Termin und Erinnerung, Aufwandsvorschau und tatsächliche KI-Nutzung.
+84. **Etappe 132 – Länderreview in der Kapitel-Sammelfreigabe (✅ umgesetzt):** offene oder zurückgegebene Reviews sind schon in der Prüfliste gesperrt (T-468).
+85. **Weiter offen:** U-07 (weitere Märkte und Sprachen – am 25.10.2026 vorerst zurückgestellt).
 
 ## 10.7 Offene Entscheidungen
 

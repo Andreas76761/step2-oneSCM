@@ -121,6 +121,7 @@ Die Reihenfolge folgt den technischen Abhängigkeiten des Zielworkflows (Abschni
 | **129** ✅ | (Etappe 28 aus main) Kapitel als Stapel übersetzen (ADR-129); FAQ-Sammelfreigabe (ADR-130) | 122 Server- und 79 E2E-Tests grün auf SQLite und PostgreSQL |
 | **130** ✅ | (Etappe 29 aus main) Kapitel-Sammelfreigabe (ADR-131); Wunsch mit Termin (ADR-132); Aufwandsvorschau (ADR-133); Playwright 1.65 (ADR-134) | 125 Server- und 80 E2E-Tests grün auf SQLite und PostgreSQL |
 | **131** ✅ | (Etappe 30 aus main) Termin-Erinnerung und Filter (ADR-135); tatsächliche Nutzung und Aufwand der Umformulierung (ADR-136) | 127 Server- und 81 E2E-Tests grün auf SQLite und PostgreSQL |
+| **132** ✅ | Länderreview sperrt schon in der Prüfliste der Kapitel-Sammelfreigabe (ADR-131) | Server-Tests grün auf SQLite und PostgreSQL (T-468 neu); alle E2E-Tests |
 | **66** ✅ | Barrierefreies PDF im Design (Tags, Lesezeichen) mit Prüfbericht (ADR-118) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-378 |
 | **65** ✅ | Lesestil „Handbuch-Kapitel“ für Leseransicht, Druck und Online-Hilfe (ADR-117) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-375 |
 | **64** ✅ | Designvorlagen als PowerPoint (16:9) mit Titelfolie, Karten, Kennzahlen, Tabellen, Fortsetzung (ADR-116) | Server-Tests grün auf SQLite und PostgreSQL; E2E mit T-373 |
